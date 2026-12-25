@@ -132,7 +132,7 @@ function teamCard(person) {
   return `<a class="team-card" href="#/team/${encodeURIComponent(person.id)}"><div class="team-photo"><span>${htmlEscape(person.initials)}</span></div><div class="team-copy"><h3>${htmlEscape(person.name)}</h3><p>${htmlEscape(person.role)}</p></div></a>`;
 }
 function updateHeaderAuth() {
-  const slot = document.querySelector(".header-actions .icon-link");
+  const slot = document.getElementById("auth-link");
   if (!slot) return;
   const profileLink = document.getElementById("profile-link");
   let user = {};
@@ -168,7 +168,7 @@ function headerFooter() {
     <div class="footer-top">
       <div class="footer-brand"><a class="brand" href="#/"><span class="brand-mark">Q</span><span class="brand-name">QSTL<small>QUANTA SCIENTIFIC TECHNOLAB</small></span></a><p>Thoughtful instruments and engineering for the next generation of scientific discovery.</p></div>
       <div class="footer-col"><strong>Explore</strong><a href="#/products">Products</a><a href="#/services">Services</a><a href="#/about">About QSTL</a><a href="#/team">Our team</a></div>
-      <div class="footer-col"><strong>Help & support</strong><a href="#/contact">Contact us</a><a href="#/shipping-policy">Shipping & delivery</a><a href="#/refund-policy">Refunds & cancellations</a><a href="#/login">My account</a></div>
+      <div class="footer-col"><strong>Help & support</strong><a href="#/contact">Contact us</a><a href="#/shipping-policy">Shipping & delivery</a><a href="#/refund-policy">Refunds & cancellations</a><a href="${localStorage.getItem("qstl_access") ? "#/profile" : "#/login"}">My account</a></div>
       <div class="footer-col"><strong>Legal</strong><a href="#/privacy-policy">Privacy policy</a><a href="#/terms">Terms & conditions</a><span>Odisha, India</span><a href="mailto:hello@qstl.in">hello@qstl.in</a></div>
     </div>
     <div class="footer-bottom"><span>© ${new Date().getFullYear()} Quanta Scientific TechnoLab. All rights reserved.</span><span><a href="#/admin">Content manager</a> · Made for discovery.</span></div>
@@ -331,7 +331,7 @@ async function submitAuth(event, type) {
       localStorage.setItem("qstl_refresh", body.refresh);
       localStorage.setItem("qstl_user", JSON.stringify(body.user || {}));
       updateHeaderAuth();
-      setTimeout(() => { location.hash = "#/"; }, 800);
+      setTimeout(() => { location.hash = "#/profile"; }, 800);
     }
   } catch (error) {
     message.textContent = error.message.includes("Failed to fetch") ? `Cannot reach ${API_BASE}. Start the Django API and confirm CORS allows this frontend origin.` : error.message;
@@ -447,6 +447,7 @@ async function render() {
   const [route, ...rest] = raw.split("?");
   const parts = route.split("/").filter(Boolean).map(decodeURIComponent);
   const [page, slug] = parts;
+  if (localStorage.getItem("qstl_access") && ["login", "staff-login", "register"].includes(page)) { location.hash = "#/profile"; return; }
   if (!page || page === "products") {
     await loadProducts();
     if (thisRender !== renderId) return;
