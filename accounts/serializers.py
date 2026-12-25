@@ -90,8 +90,8 @@ class MeSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ["id", "email", "first_name", "last_name", "is_email_verified", "profile", "date_joined"]
-        read_only_fields = ["id", "email", "is_email_verified", "date_joined"]
+        fields = ["id", "email", "first_name", "last_name", "is_email_verified", "profile", "date_joined", "last_login", "is_staff", "is_superuser"]
+        read_only_fields = ["id", "email", "is_email_verified", "date_joined", "last_login", "is_staff", "is_superuser"]
 
     def update(self, instance, validated):
         profile = validated.pop("profile", None)

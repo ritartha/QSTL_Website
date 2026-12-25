@@ -219,7 +219,12 @@ class AdminSessionView(APIView):
     permission_classes = [IsSuperUser]
 
     def get(self, request):
-        return Response({"email": request.user.email, "is_staff": request.user.is_staff, "is_superuser": True})
+        u = request.user
+        return Response({
+            "email": u.email, "first_name": u.first_name, "last_name": u.last_name,
+            "date_joined": u.date_joined, "last_login": u.last_login,
+            "is_staff": u.is_staff, "is_superuser": True,
+        })
 
 
 # ---- OpenAPI annotations (APIView-based endpoints cannot be introspected) ----

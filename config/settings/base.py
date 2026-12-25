@@ -75,11 +75,11 @@ TEMPLATES = [
 ]
 
 DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
-        }
-#    "default": env.db("DATABASE_URL", #default="postgres://postgres:postgres@localhost:5432/qstl")
+    # 'default': {
+    #     'ENGINE': 'django.db.backends.sqlite3',
+    #     'NAME': BASE_DIR / 'db.sqlite3',
+    #     }
+    "default": env.db("DATABASE_URL", default="postgresql://postgres:NsfEgkKuEQHzjyuDPLwIkunbfLEOGPMB@crossover.proxy.rlwy.net:14555/railway")
 }
 DATABASES["default"]["CONN_MAX_AGE"] = 60
 

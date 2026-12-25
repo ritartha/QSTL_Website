@@ -28,7 +28,7 @@ button { cursor: pointer; }
 img { display: block; max-width: 100%; }
 .site-header { height: 82px; padding: 0 clamp(20px, 5vw, 78px); display: flex; align-items: center; justify-content: space-between; gap: 30px; background: rgba(255,255,255,.92); border-bottom: 1px solid rgba(226,232,226,.8); position: sticky; top: 0; z-index: 20; backdrop-filter: blur(14px); }
 .brand { display: inline-flex; align-items: center; gap: 10px; flex-shrink: 0; }
-.brand-mark { width: 39px; height: 39px; border-radius: 50%; display: grid; place-items: center; background: var(--green); color: var(--green-dark); font: 800 24px var(--display); }
+.brand-mark { width: 44px; height: 44px; flex: none; }
 .brand-name { font: 800 17px var(--display); letter-spacing: .13em; }
 .brand-name small { display: block; margin-top: 2px; font: 700 7px var(--sans); letter-spacing: .1em; color: var(--muted); }
 .main-nav, .header-actions { display: flex; align-items: center; gap: clamp(16px, 2.4vw, 36px); }
@@ -318,19 +318,6 @@ p { color: var(--muted); line-height: 1.75; }
   .admin-row input[type="number"] { grid-column: 2; }
 }
 
-.profile-card { max-width: 720px; padding: 29px; background: white; border: 1px solid var(--line); }
-.profile-head { display: flex; align-items: center; gap: 20px; margin-bottom: 24px; }
-.profile-head h2 { margin: 0 0 8px; }
-.profile-avatar { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: #1f3a2a; color: #fff; font-size: 26px; font-weight: 700; }
-.badge-row { display: flex; flex-wrap: wrap; gap: 8px; }
-.role-badge { padding: 4px 11px; border-radius: 999px; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
-.badge-all { background: #eef2ec; color: #44574a; }
-.badge-customer { background: #dff1d0; color: #2e5f22; }
-.badge-staff { background: #d9e8f7; color: #214f80; }
-.badge-super { background: #f4dcdc; color: #8a2b2b; }
-.profile-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px 24px; margin: 0; }
-.profile-list dt { font-size: 10px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: #77847a; }
-.profile-list dd { margin: 4px 0 0; }
 .icon-link[hidden] { display: none; }
 
 .product-image { z-index: 1; width: 100%; height: 100%; object-fit: contain; padding: 18px; }
@@ -338,3 +325,43 @@ p { color: var(--muted); line-height: 1.75; }
 .team-photo { overflow: hidden; }
 .team-image { position: relative; z-index: 1; width: 100%; height: 100%; object-fit: cover; }
 .team-photo:has(.team-image):after { display: none; }
+
+/* Account page */
+.account-wrap { padding: 40px 18px 72px; }
+.account-card { max-width: 860px; margin: 0 auto; background: var(--white); border: 1px solid var(--line); border-radius: 28px; overflow: hidden; }
+.account-cover { height: 170px; background: linear-gradient(160deg, #b9d3bf, var(--lime-soft)); }
+.account-body { padding: 0 clamp(20px, 6vw, 56px) 36px; }
+.account-avatar { position: relative; width: 128px; height: 128px; margin-top: -64px; border: 5px solid var(--white); border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: var(--green-dark); color: var(--white); font: 700 46px var(--display); }
+.account-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.account-name { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 18px 0 2px; font-size: clamp(28px, 5vw, 38px); overflow-wrap: anywhere; }
+.account-email { margin: 0 0 14px; color: var(--muted); overflow-wrap: anywhere; }
+.verified-tick { width: 28px; height: 28px; flex: none; }
+.verified-tick path { fill: currentColor; }
+.verified-tick .tick-mark { fill: none; stroke: #fff; stroke-width: 2.2; }
+.tick-blue { color: #1d9bf0; }
+.tick-green { color: #2e9e4f; }
+.badge-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.role-badge { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; font-size: 13px; font-weight: 700; }
+.role-badge svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; }
+.badge-customer { background: #dff1d0; color: #2e5f22; }
+.badge-staff { background: #d9e8f7; color: #214f80; }
+.badge-super { background: #f4dcdc; color: #8a2b2b; }
+.badge-warn { background: #fbe9d8; color: #80471c; }
+.account-stats { display: flex; flex-wrap: wrap; gap: 20px 0; margin: 28px 0 0; padding-bottom: 28px; border-bottom: 1px solid var(--line); }
+.account-stats div { padding: 0 28px; border-left: 1px solid var(--line); }
+.account-stats div:first-child { padding-left: 0; border-left: 0; }
+.account-stats dt { color: var(--muted); font-size: 13px; }
+.account-stats dd { margin: 4px 0 0; font-size: 18px; font-weight: 600; }
+.account-section { display: grid; grid-template-columns: 1fr 2fr; gap: 24px; padding: 28px 0; border-bottom: 1px solid var(--line); }
+.account-section h3 { margin: 0 0 6px; font-size: 19px; }
+.account-section p { margin: 0; color: var(--muted); font-size: 14px; }
+.account-form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.account-form .field { width: 100%; border-radius: 12px; }
+.account-actions { grid-column: 1 / -1; }
+.account-signout { display: flex; justify-content: space-between; align-items: center; border-bottom: 0; padding-bottom: 0; }
+@media (max-width: 640px) {
+  .account-section, .account-form { grid-template-columns: 1fr; }
+  .account-cover { height: 120px; }
+  .account-stats { display: grid; grid-template-columns: 1fr 1fr; }
+  .account-stats div { padding: 0; border: 0; }
+}

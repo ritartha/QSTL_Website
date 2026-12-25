@@ -185,7 +185,7 @@ function headerFooter() {
   updateHeaderAuth();
   document.getElementById("site-footer").innerHTML = `<footer class="site-footer">
     <div class="footer-top">
-      <div class="footer-brand"><a class="brand" href="#/"><span class="brand-mark">Q</span><span class="brand-name">QSTL<small>QUANTA SCIENTIFIC TECHNOLAB</small></span></a><p>Thoughtful instruments and engineering for the next generation of scientific discovery.</p></div>
+      <div class="footer-brand"><a class="brand" href="#/"><img class="brand-mark" src="assets/logo-light.svg" alt="" width="44" height="44"><span class="brand-name">QSTL<small>QUANTA SCIENTIFIC TECHNOLAB</small></span></a><p>Thoughtful instruments and engineering for the next generation of scientific discovery.</p></div>
       <div class="footer-col"><strong>Explore</strong><a href="#/products">Products</a><a href="#/services">Services</a><a href="#/about">About QSTL</a><a href="#/team">Our team</a></div>
       <div class="footer-col"><strong>Help & support</strong><a href="#/contact">Contact us</a><a href="#/shipping-policy">Shipping & delivery</a><a href="#/refund-policy">Refunds & cancellations</a><a href="${localStorage.getItem("qstl_access") ? "#/profile" : "#/login"}">My account</a></div>
       <div class="footer-col"><strong>Legal</strong><a href="#/privacy-policy">Privacy policy</a><a href="#/terms">Terms & conditions</a><span>Odisha, India</span><a href="mailto:hello@qstl.in">hello@qstl.in</a></div>
@@ -379,9 +379,9 @@ async function attachVerifyEmail() {
     message.classList.add("error");
   }
 }
-async function authedFetch(path) {
+async function authedFetch(path, options = {}) {
   const role = localStorage.getItem("qstl_role") === "admin" ? "admin-auth" : "auth";
-  const call = () => fetch(`${API_BASE}/${path}`, { headers: { Authorization: `Bearer ${localStorage.getItem("qstl_access")}` } });
+  const call = () => fetch(`${API_BASE}/${path}`, { ...options, headers: { "Content-Type": "application/json", Authorization: `Bearer ${localStorage.getItem("qstl_access")}` } });
   let response = await call();
   if (response.status === 401 && localStorage.getItem("qstl_refresh")) {
     const refreshed = await fetch(`${API_BASE}/${role}/refresh/`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ refresh: localStorage.getItem("qstl_refresh") }) });
@@ -395,9 +395,27 @@ async function authedFetch(path) {
   return response;
 }
 function profilePage() {
-  return `${pageHero("My account", "Your profile.", "Your QSTL account details and access level.")}<section class="section section-tight"><div class="profile-card" id="profile-card"><p class="form-message" id="profile-message">Loading your profile…</p></div></section>`;
+  return `<section class="account-wrap"><div class="account-card" id="profile-card"><p class="form-message account-body">Loading your profile…</p></div></section>`;
 }
-function badge(label, tone) { return `<span class="role-badge ${tone}">${htmlEscape(label)}</span>`; }
+function badge(label, tone, icon) { return `<span class="role-badge ${tone}">${svgIcon(icon)}${htmlEscape(label)}</span>`; }
+function svgIcon(name) {
+  const paths = {
+    user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',
+    shield: '<path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"/>',
+    star: '<path d="M12 3l3 6 6 1-4.5 4.5 1 6.500-5.500-3-5.500 3 1-6.500L3 10l6-1z"/>',
+    mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>'
+  };
+  return `<svg viewBox="0 0 24 24" aria-hidden="true">${paths[name]}</svg>`;
+}
+function verifiedTick(user) {
+  const tone = user.is_staff || user.is_superuser ? "tick-blue" : user.is_email_verified ? "tick-green" : "";
+  if (!tone) return "";
+  const label = tone === "tick-blue" ? "Verified QSTL team member" : "Verified customer";
+  return `<svg class="verified-tick ${tone}" viewBox="0 0 24 24" role="img" aria-label="${label}"><title>${label}</title><path d="M12 1l2.600 2.100 3.300-.200 1 3.200 2.800 1.800-1.200 3.100 1.200 3.100-2.800 1.800-1 3.200-3.300-.200L12 23l-2.600-2.100-3.300.200-1-3.200-2.800-1.800L3.500 13 2.300 9.900l2.800-1.800 1-3.200 3.300.200z"/><path class="tick-mark" d="M7.500 12.200l3 3 6-6.200"/></svg>`;
+}
+function formatDate(value) {
+  return value ? new Date(value).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "";
+}
 async function attachProfile() {
   const card = document.getElementById("profile-card");
   if (!localStorage.getItem("qstl_access")) { location.hash = "#/login"; return; }
@@ -409,22 +427,55 @@ async function attachProfile() {
       if (response.status === 401) { ["qstl_access", "qstl_refresh", "qstl_user", "qstl_role"].forEach(key => localStorage.removeItem(key)); updateHeaderAuth(); location.hash = isAdmin ? "#/staff-login" : "#/login"; return; }
       throw new Error(formatApiError(body));
     }
-    const profile = body.profile || {};
-    const name = isAdmin ? "Administrator" : [body.first_name, body.last_name].filter(Boolean).join(" ") || body.email;
-    const badges = [badge("QSTL member", "badge-all")];
-    if (isAdmin) {
-      if (body.is_staff) badges.push(badge("Staff", "badge-staff"));
-      if (body.is_superuser) badges.push(badge("Superuser", "badge-super"));
-    } else {
-      badges.push(badge("Customer", "badge-customer"));
-    }
-    const rows = isAdmin
-      ? [["Email", body.email], ["Staff access", body.is_staff ? "Yes" : "No"], ["Superuser", body.is_superuser ? "Yes" : "No"]]
-      : [["Email", body.email], ["Email verified", body.is_email_verified ? "Yes" : "Not yet"], ["Phone", profile.phone], ["Account type", profile.account_type], ["Organisation", profile.organisation], ["Department", profile.department], ["GSTIN", profile.gstin], ["Member since", body.date_joined ? new Date(body.date_joined).toLocaleDateString("en-IN", { year: "numeric", month: "long", day: "numeric" }) : ""]];
-    card.innerHTML = `<div class="profile-head"><div class="profile-avatar">${htmlEscape((name || "?").charAt(0).toUpperCase())}</div><div><h2>${htmlEscape(name)}</h2><div class="badge-row">${badges.join("")}</div></div></div><dl class="profile-list">${rows.filter(row => row[1]).map(([label, value]) => `<div><dt>${htmlEscape(label)}</dt><dd>${htmlEscape(value)}</dd></div>`).join("")}</dl>`;
+    renderProfile(card, body, isAdmin);
   } catch (error) {
-    card.innerHTML = `<p class="form-message error">${htmlEscape(error.message.includes("Failed to fetch") ? `Cannot reach ${API_BASE}.` : error.message)}</p>`;
+    card.innerHTML = `<p class="form-message error account-body">${htmlEscape(error.message.includes("Failed to fetch") ? `Cannot reach ${API_BASE}.` : error.message)}</p>`;
   }
+}
+function renderProfile(card, user, isAdmin) {
+  const profile = user.profile || {};
+  const team = user.is_staff || user.is_superuser;
+  const name = [user.first_name, user.last_name].filter(Boolean).join(" ") || user.email.split("@")[0];
+  const role = user.is_superuser ? "Administrator" : user.is_staff ? "Staff" : "Customer";
+  const type = String(profile.account_type || "").replace(/_/g, " ").replace(/^./, c => c.toUpperCase());
+  const badges = [badge(role, user.is_superuser ? "badge-super" : user.is_staff ? "badge-staff" : "badge-customer", user.is_superuser ? "star" : user.is_staff ? "shield" : "user")];
+  if (!team) badges.push(badge(user.is_email_verified ? "Email verified" : "Email not verified", user.is_email_verified ? "badge-customer" : "badge-warn", "mail"));
+  const stats = [["Member since", formatDate(user.date_joined)], ["Last sign in", formatDate(user.last_login)], ["Access level", role], ["Account type", type]].filter(item => item[1]);
+  const avatar = profile.avatar ? `<img src="${htmlEscape(profile.avatar)}" alt="">` : htmlEscape(name.charAt(0).toUpperCase());
+  const field = (key, label, value, extra = "") => `<div class="form-field"><label for="pf-${key}">${label}</label><input class="field" id="pf-${key}" name="${key}" value="${htmlEscape(value || "")}" ${extra}></div>`;
+  const form = isAdmin ? "" : `<div class="account-section"><div><h3>Your details</h3><p>Keep your name and contact information up to date.</p></div><form id="profile-form" class="account-form">${field("first_name", "First name", user.first_name, "required")}${field("last_name", "Last name", user.last_name)}${user.profile ? field("phone", "Phone", profile.phone, 'type="tel"') + field("organisation", "Organisation", profile.organisation) + field("department", "Department", profile.department) : ""}<div class="account-actions"><button class="button button-dark button-small" type="submit">Save changes</button><p class="form-message" id="profile-message" aria-live="polite"></p></div></form></div>`;
+  card.innerHTML = `<div class="account-cover"></div><div class="account-body">
+    <div class="account-avatar">${avatar}</div>
+    <h1 class="account-name">${htmlEscape(name)} ${verifiedTick(user)}</h1>
+    <p class="account-email">${htmlEscape(user.email)}</p>
+    <div class="badge-row">${badges.join("")}</div>
+    <dl class="account-stats">${stats.map(([label, value]) => `<div><dt>${label}</dt><dd>${htmlEscape(value)}</dd></div>`).join("")}</dl>
+    ${form}
+    <div class="account-section account-signout"><div><h3>Sign out</h3><p>End your session on this device.</p></div><button class="button button-light button-small" id="profile-signout" type="button">Sign out</button></div>
+  </div>`;
+  document.getElementById("profile-signout").addEventListener("click", signOut);
+  document.getElementById("profile-form")?.addEventListener("submit", async event => {
+    event.preventDefault();
+    const message = document.getElementById("profile-message");
+    const { first_name, last_name, ...details } = Object.fromEntries(new FormData(event.currentTarget));
+    const payload = { first_name, last_name };
+    if (user.profile) payload.profile = details;
+    message.className = "form-message";
+    message.textContent = "Saving…";
+    try {
+      const response = await authedFetch("me/", { method: "PATCH", body: JSON.stringify(payload) });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const fields = body.error?.fields;
+        throw new Error(fields ? Object.entries(fields).map(([key, value]) => `${key}: ${JSON.stringify(value).replace(/[[\]{}"]/g, "")}`).join(" ") : formatApiError(body));
+      }
+      renderProfile(card, body, false);
+      toast("Changes saved.");
+    } catch (error) {
+      message.textContent = error.message;
+      message.classList.add("error");
+    }
+  });
 }
 function adminPage() {
   const sections = getSections().sort((a, b) => a.order - b.order);
