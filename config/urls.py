@@ -28,6 +28,7 @@ api_v1 = [
     path("health/", health),
     path("", include("accounts.urls")),
     path("", include("catalog.urls")),
+    path("", include("team.urls")),
 ]
 
 docs_perm = [AllowAny] if settings.DEBUG else [IsAdminUser]

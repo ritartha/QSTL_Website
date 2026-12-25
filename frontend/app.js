@@ -49,11 +49,30 @@ const services = [
   { id: "training", title: "User training", icon: "▣", summary: "Practical training for safe operation and confident day-to-day use.", detail: "Training sessions can be tailored to the system configuration and experience level of your operators, with emphasis on safe operation and routine workflows." }
 ];
 
-const team = [
-  { id: "ananya-rao", name: "Dr. Ananya Rao", role: "Scientific Director", initials: "AR", bio: "Ananya leads scientific direction at QSTL, connecting materials research needs with practical instrument design. Her work focuses on making advanced experimentation more accessible to research teams." },
-  { id: "vikram-sen", name: "Vikram Sen", role: "Head of Engineering", initials: "VS", bio: "Vikram guides mechanical, electrical and control-system engineering across QSTL platforms, with a focus on reliability, serviceability and thoughtful lab integration." },
-  { id: "meera-nair", name: "Meera Nair", role: "Applications Scientist", initials: "MN", bio: "Meera works with research groups to shape application requirements, plan system configurations and support successful adoption in the laboratory." }
-];
+let team = [];
+let teamLoaded = false;
+let teamError = "";
+async function loadTeam() {
+  if (teamLoaded) return;
+  try {
+    const response = await fetch(`${API_BASE}/team/`);
+    if (!response.ok) throw new Error("The team could not be loaded.");
+    team = (await response.json()).map(member => ({
+      id: member.slug, name: member.name, role: member.designation, bio: member.bio, photo: member.photo,
+      initials: member.name.split(/\s+/).filter(word => /^\p{L}/u.test(word) && !/^(dr|mr|ms|mrs|prof)\.?$/i.test(word)).slice(0, 2).map(word => word[0].toUpperCase()).join("")
+    }));
+    teamLoaded = true;
+    teamError = "";
+  } catch (error) {
+    teamError = String(error.message).includes("Failed to fetch") ? `Cannot reach ${API_BASE}.` : error.message;
+  }
+}
+function teamPhoto(person) {
+  return `<div class="team-photo">${person.photo ? `<img class="team-image" src="${htmlEscape(person.photo)}" alt="${htmlEscape(person.name)}" loading="lazy">` : `<span>${htmlEscape(person.initials)}</span>`}</div>`;
+}
+function teamGrid() {
+  return team.map(teamCard).join("") || `<div class="empty-state">${htmlEscape(teamError || "Our team profiles will be published soon.")}</div>`;
+}
 
 const sectionDefaults = [
   ["hero", "Science, engineered forward", "A better way to build what comes next.", true],
@@ -129,7 +148,7 @@ function serviceCard(item, index) {
   return `<a class="service-card" href="#/services/${encodeURIComponent(item.id)}"><span class="service-number">0${index + 1} / QSTL SERVICE</span><span class="service-icon">${item.icon}</span><h3>${htmlEscape(item.title)}</h3><p>${htmlEscape(item.summary)}</p><span class="text-link">Explore service →</span></a>`;
 }
 function teamCard(person) {
-  return `<a class="team-card" href="#/team/${encodeURIComponent(person.id)}"><div class="team-photo"><span>${htmlEscape(person.initials)}</span></div><div class="team-copy"><h3>${htmlEscape(person.name)}</h3><p>${htmlEscape(person.role)}</p></div></a>`;
+  return `<a class="team-card" href="#/team/${encodeURIComponent(person.id)}">${teamPhoto(person)}<div class="team-copy"><h3>${htmlEscape(person.name)}</h3><p>${htmlEscape(person.role)}</p></div></a>`;
 }
 function updateHeaderAuth() {
   const slot = document.getElementById("auth-link");
@@ -185,7 +204,7 @@ function homePage() {
     why: `<section class="split-band"><div class="split-art"><div class="orbit-core">QSTL / LAB</div></div><div class="split-copy"><span class="eyebrow">Why QSTL</span><h2>${titleFor("why", "A partner in progress.")}</h2><p>${descFor("why", "We bring engineering, scientific context and responsive support together. The result is a more collaborative path from your research need to a working system.")}</p><a class="text-link" href="#/about">What makes us different ↗</a></div></section>`,
     capabilities: `<section class="section"><div class="section-heading"><span class="eyebrow">Engineering capabilities</span><h2>${titleFor("capabilities", "Engineering that understands the lab.")}</h2><p>${descFor("capabilities", "An integrated team helps bring mechanical design, process control and practical usability together.")}</p></div><div class="feature-grid"><article class="feature"><span class="feature-icon">⌗</span><h3>Mechanical systems</h3><p>Chambers, fixtures and equipment designed for dependable laboratory use.</p></article><article class="feature"><span class="feature-icon">⌘</span><h3>Controls & automation</h3><p>Instrumentation and control solutions shaped around process requirements.</p></article><article class="feature"><span class="feature-icon">⚗</span><h3>Application thinking</h3><p>Scientific context helps translate research goals into practical configurations.</p></article></div></section>`,
     services: `<section class="section section-tight"><div class="section-heading-row"><div class="section-heading"><span class="eyebrow">How we help</span><h2>${titleFor("services", "More than a system.")}</h2><p>${descFor("services", "Expert support at every stage, from the first sketch to the next experiment.")}</p></div><a class="text-link" href="#/services">All services ↗</a></div><div class="service-grid">${services.slice(0, 3).map(serviceCard).join("")}</div></section>`,
-    team: `<section class="section section-tight"><div class="section-heading-row"><div class="section-heading"><span class="eyebrow">People & perspectives</span><h2>${titleFor("team", "People behind the platform.")}</h2><p>${descFor("team", "A multidisciplinary team working alongside researchers and their ideas.")}</p></div><a class="text-link" href="#/team">Meet the team ↗</a></div><div class="team-grid">${team.map(teamCard).join("")}</div></section>`,
+    team: `<section class="section section-tight"><div class="section-heading-row"><div class="section-heading"><span class="eyebrow">People & perspectives</span><h2>${titleFor("team", "People behind the platform.")}</h2><p>${descFor("team", "A multidisciplinary team working alongside researchers and their ideas.")}</p></div><a class="text-link" href="#/team">Meet the team ↗</a></div><div class="team-grid">${teamGrid()}</div></section>`,
     applications: `<section class="section tiers"><div class="section-heading"><span class="eyebrow">Research applications</span><h2>${titleFor("applications", "Tools for questions worth asking.")}</h2><p>${descFor("applications", "QSTL platforms support research and process development in fast-moving fields.")}</p></div><div class="feature-grid"><article class="feature"><span class="feature-icon">◈</span><h3>2D materials</h3><p>Explore growth and process development for emerging material systems.</p></article><article class="feature"><span class="feature-icon">▦</span><h3>Semiconductors</h3><p>Support thin-film and materials research for next-generation devices.</p></article><article class="feature"><span class="feature-icon">✳</span><h3>Advanced coatings</h3><p>Investigate functional films, surface properties and process conditions.</p></article></div></section>`,
     testimonials: `<section class="section quote-section"><span class="eyebrow">From the research community</span><blockquote>“The most useful instrument is the one that lets you focus on the science. That's the standard we work toward, every day.”</blockquote><span class="quote-author">QSTL team · Research-led engineering</span></section>`,
     announcements: `<section class="section"><div class="section-heading"><span class="eyebrow">News & notes</span><h2>${titleFor("announcements", "From the QSTL lab.")}</h2><p>${descFor("announcements", "Ideas, updates and milestones from our team.")}</p></div><div class="announcement-grid"><article class="announcement"><time>RESEARCH · QSTL</time><h3>Designing research equipment around the user</h3><p>How collaborative engineering helps turn requirements into thoughtful systems.</p></article><article class="announcement"><time>PLATFORM · CVD</time><h3>Introducing the QSTL CVD platform family</h3><p>Three configurable starting points for materials research and process development.</p></article><article class="announcement"><time>COMMUNITY · QSTL</time><h3>Building better conversations with research teams</h3><p>What we learn when we start with the question, not the equipment.</p></article></div></section>`,
@@ -270,15 +289,15 @@ function aboutPage() {
   return `${pageHero("About QSTL", "Science is full of possibility. We build tools to explore it.", "Quanta Scientific TechnoLab brings scientific thinking and practical engineering together for research teams shaping what comes next.")}
     <section class="section"><div class="intro-grid"><div><span class="eyebrow">Our point of view</span><h2>Start with the question.</h2></div><div><p>We believe advanced research equipment should be thoughtfully designed, grounded in real laboratory needs and supported by people who understand the work. QSTL was built around this idea: listen closely, engineer carefully, and stay alongside the researchers using what we make.</p><p>Our work spans CVD platforms, custom instruments, process automation and technical support. Across every project, we aim to make sophisticated research workflows more approachable and dependable.</p></div></div></section>
     <section class="section tiers"><div class="section-heading"><span class="eyebrow">What guides us</span><h2>Curiosity, craft and collaboration.</h2></div><div class="feature-grid"><article class="feature"><span class="feature-icon">✳</span><h3>Stay curious</h3><p>Good engineering begins by asking better questions and understanding the science behind them.</p></article><article class="feature"><span class="feature-icon">⌘</span><h3>Build with care</h3><p>We value considered design, dependable systems and clear communication at every stage.</p></article><article class="feature"><span class="feature-icon">↗</span><h3>Work together</h3><p>Researchers and engineers make better things when they bring their expertise to the same table.</p></article></div></section>
-    <section class="section"><div class="section-heading"><span class="eyebrow">Our people</span><h2>Meet the team.</h2></div><div class="team-grid">${team.map(teamCard).join("")}</div></section><section class="cta-band"><div><h2>Let's build something meaningful.</h2><p>Start a conversation with the QSTL team.</p></div><a class="button button-dark" href="#/contact">Get in touch ↗</a></section>`;
+    <section class="section"><div class="section-heading"><span class="eyebrow">Our people</span><h2>Meet the team.</h2></div><div class="team-grid">${teamGrid()}</div></section><section class="cta-band"><div><h2>Let's build something meaningful.</h2><p>Start a conversation with the QSTL team.</p></div><a class="button button-dark" href="#/contact">Get in touch ↗</a></section>`;
 }
 function teamPage() {
-  return `${pageHero("People & perspectives", "A team shaped by science and engineering.", "Meet the people bringing research context, thoughtful design and technical expertise to QSTL.")}<section class="section"><div class="team-grid">${team.map(teamCard).join("")}</div></section>`;
+  return `${pageHero("People & perspectives", "A team shaped by science and engineering.", "Meet the people bringing research context, thoughtful design and technical expertise to QSTL.")}<section class="section"><div class="team-grid">${teamGrid()}</div></section>`;
 }
 function teamDetail(id) {
   const person = team.find(member => member.id === id);
   if (!person) return `${pageHero("QSTL team", "Profile not found", "Meet our team.")}<section class="section"><a class="button button-dark" href="#/team">Back to team</a></section>`;
-  return `<div class="breadcrumbs"><a href="#/">Home</a> / <a href="#/team">Our team</a> / ${htmlEscape(person.name)}</div><section class="section team-profile"><div class="team-photo"><span>${htmlEscape(person.initials)}</span></div><div><span class="eyebrow">QSTL team</span><h1>${htmlEscape(person.name)}</h1><p style="font-weight:700;color:#537b54">${htmlEscape(person.role)}</p><p>${htmlEscape(person.bio)}</p><p>At QSTL, we believe the best tools come from collaboration between the people who build them and the people who use them.</p><a class="text-link" href="#/contact">Connect with our team ↗</a></div></section>`;
+  return `<div class="breadcrumbs"><a href="#/">Home</a> / <a href="#/team">Our team</a> / ${htmlEscape(person.name)}</div><section class="section team-profile">${teamPhoto(person)}<div><span class="eyebrow">QSTL team</span><h1>${htmlEscape(person.name)}</h1><p style="font-weight:700;color:#537b54">${htmlEscape(person.role)}</p><p>${htmlEscape(person.bio)}</p><p>At QSTL, we believe the best tools come from collaboration between the people who build them and the people who use them.</p><a class="text-link" href="#/contact">Connect with our team ↗</a></div></section>`;
 }
 function contactPage() {
   const requested = new URLSearchParams(location.hash.split("?")[1] || "").get("product") || "";
@@ -448,6 +467,10 @@ async function render() {
   const parts = route.split("/").filter(Boolean).map(decodeURIComponent);
   const [page, slug] = parts;
   if (localStorage.getItem("qstl_access") && ["login", "staff-login", "register"].includes(page)) { location.hash = "#/profile"; return; }
+  if (!page || page === "about" || page === "team") {
+    await loadTeam();
+    if (thisRender !== renderId) return;
+  }
   if (!page || page === "products") {
     await loadProducts();
     if (thisRender !== renderId) return;
