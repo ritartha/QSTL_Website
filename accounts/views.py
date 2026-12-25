@@ -83,7 +83,7 @@ class LoginView(ThrottledAPIView):
         tokens = issue_tokens(user, self.role)
         if self.role == ROLE_ADMIN:
             log_activity(request, "admin_login", user, actor=user)
-        return Response({**tokens, "user": s.MeSerializer(user).data if self.role == ROLE_CUSTOMER else {"email": user.email}})
+        return Response({**tokens, "user": s.MeSerializer(user).data if self.role == ROLE_CUSTOMER else {"email": user.email, "is_staff": user.is_staff, "is_superuser": user.is_superuser}})
 
 
 class AdminLoginView(LoginView):
@@ -219,7 +219,7 @@ class AdminSessionView(APIView):
     permission_classes = [IsSuperUser]
 
     def get(self, request):
-        return Response({"email": request.user.email, "is_superuser": True})
+        return Response({"email": request.user.email, "is_staff": request.user.is_staff, "is_superuser": True})
 
 
 # ---- OpenAPI annotations (APIView-based endpoints cannot be introspected) ----

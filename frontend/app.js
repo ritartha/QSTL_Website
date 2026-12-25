@@ -1,14 +1,44 @@
 const API_BASE = (localStorage.getItem("qstl_api_base") || "http://127.0.0.1:8000/api/v1").replace(/\/+$/, "");
 const STORE_KEYS = { wishlist: "qstl_wishlist", sections: "qstl_home_sections", reviews: "qstl_reviews" };
 
-const products = [
-  { id: "qstl-cvd-lite", name: "QSTL CVD Lite", sku: "QSTL-CVD-LT", category: "CVD Systems", price: 485000, discount: 459000, availability: "In stock", delivery: "Ships in 3–4 weeks", warranty: "12-month limited warranty", badge: "Compact system", variant: "compact", desc: "A compact, research-ready chemical vapour deposition platform built for dependable lab-scale experimentation.", specs: { "System type": "Hot-wall CVD", "Substrate size": "Up to 2 in", "Temperature": "Up to 1100 °C", "Gas channels": "3 MFC-ready lines" } },
-  { id: "qstl-cvd-standard", name: "QSTL CVD Standard", sku: "QSTL-CVD-ST", category: "CVD Systems", price: 795000, discount: null, availability: "Made to order", delivery: "Typically 6–8 weeks", warranty: "12-month limited warranty", badge: "Research ready", variant: "", desc: "Flexible process control and a larger working volume for ambitious materials research and repeatable experiments.", specs: { "System type": "Horizontal hot-wall CVD", "Substrate size": "Up to 4 in", "Temperature": "Up to 1200 °C", "Gas channels": "5 configurable lines" } },
-  { id: "qstl-cvd-pro", name: "QSTL CVD Pro", sku: "QSTL-CVD-PR", category: "CVD Systems", price: 1240000, discount: null, availability: "Made to order", delivery: "Talk to our team", warranty: "12-month limited warranty", badge: "Advanced control", variant: "tall", desc: "An advanced configurable platform for demanding research workflows, process development and scale-up studies.", specs: { "System type": "Configurable CVD platform", "Substrate size": "Up to 6 in", "Temperature": "Up to 1300 °C", "Gas channels": "Up to 8 configurable lines" } },
-  { id: "qstl-mfc-kit", name: "Gas Flow Control Kit", sku: "QSTL-MFC-01", category: "Accessories", price: 68000, discount: 62000, availability: "In stock", delivery: "Ships in 5–7 business days", warranty: "12-month limited warranty", badge: "Process control", variant: "compact", desc: "A configurable gas delivery accessory kit for accurate, repeatable flow management.", specs: { "Channels": "3", "Control": "Digital", "Compatibility": "QSTL CVD systems", "Includes": "Regulator, fittings and tubing" } },
-  { id: "qstl-vacuum-kit", name: "Vacuum & Pumping Kit", sku: "QSTL-VAC-02", category: "Accessories", price: 94000, discount: null, availability: "In stock", delivery: "Ships in 1–2 weeks", warranty: "12-month limited warranty", badge: "System accessory", variant: "", desc: "A vacuum package selected to support stable chamber pressure across common research recipes.", specs: { "Pump type": "Rotary vane", "Gauge": "Digital vacuum gauge", "Compatibility": "QSTL CVD systems", "Includes": "Pump, trap and connection kit" } },
-  { id: "qstl-substrate-kit", name: "Substrate Starter Kit", sku: "QSTL-SUB-03", category: "Accessories", price: 12500, discount: null, availability: "In stock", delivery: "Ships in 2–3 business days", warranty: "Refer to consumables policy", badge: "Lab essentials", variant: "compact", desc: "A practical starter selection of substrate holders and lab consumables for early experiments.", specs: { "Holder material": "High-purity ceramic", "Compatibility": "QSTL CVD Lite / Standard", "Pack": "Starter selection", "Support": "Application guidance included" } }
-];
+let products = [];
+let productsLoaded = false;
+let productsError = "";
+const AVAILABILITY_LABELS = ["In stock", "Made to order", "Coming soon", "Out of stock"];
+
+function mapProduct(item) {
+  const images = item.images || [];
+  const primary = images.find(image => image.is_primary) || images[0];
+  const toNumber = value => (value === null || value === undefined ? null : Number(value));
+  return {
+    id: item.slug, name: item.name, sku: item.sku, category: item.category, categorySlug: item.category_slug,
+    price: toNumber(item.base_price), discount: toNumber(item.discount_price), rfq: item.purchase_mode === "rfq",
+    availability: item.availability_label, delivery: item.delivery_estimate || "Confirmed with your quotation",
+    warranty: item.warranty || "Confirmed with your quotation", badge: item.is_featured ? "Featured" : item.category,
+    desc: item.short_description || item.description || "", longDesc: item.description || item.short_description || "",
+    specs: item.specifications || {}, image: primary ? primary.url : "", imageAlt: primary ? primary.alt_text : "",
+    related: item.related || [], featured: item.is_featured
+  };
+}
+async function loadProducts(force = false) {
+  if (productsLoaded && !force) return;
+  try {
+    let url = `${API_BASE}/products/?page_size=100`;
+    const rows = [];
+    while (url) {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error("The catalogue could not be loaded.");
+      const body = await response.json();
+      rows.push(...body.results);
+      url = body.next;
+    }
+    products = rows.map(mapProduct);
+    productsLoaded = true;
+    productsError = "";
+  } catch (error) {
+    productsError = String(error.message).includes("Failed to fetch") ? `Cannot reach ${API_BASE}. Start the Django API and confirm CORS allows this frontend origin.` : error.message;
+  }
+}
 
 const services = [
   { id: "system-design", title: "Custom system design", icon: "⌘", summary: "Purpose-built equipment around your process, sample geometry and lab constraints.", detail: "From process requirements to instrument architecture, our engineering team works with your researchers to scope the right configuration. We can support thermal, gas-delivery, chamber and control-system design." },
@@ -54,7 +84,7 @@ function getSections() {
 function htmlEscape(value = "") {
   return String(value).replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
 }
-function money(value) { return `₹${Number(value).toLocaleString("en-IN")}`; }
+function money(value) { return value === null || value === undefined ? "Price on request" : `₹${Number(value).toLocaleString("en-IN")}`; }
 function getWishlist() {
   try { return JSON.parse(localStorage.getItem(STORE_KEYS.wishlist) || "[]"); } catch { return []; }
 }
@@ -80,7 +110,7 @@ function productVisual(product, small = false) {
   return `<div class="product-visual">
     <span class="product-badge">${htmlEscape(product.badge || product.category)}</span>
     <button class="wish-button ${getWishlist().includes(product.id) ? "active" : ""}" type="button" data-wish="${htmlEscape(product.id)}" aria-label="Toggle wishlist">${getWishlist().includes(product.id) ? "♥" : "♡"}</button>
-    <div class="product-object ${htmlEscape(product.variant || "")}"></div>
+    ${product.image ? `<img class="product-image" src="${htmlEscape(product.image)}" alt="${htmlEscape(product.imageAlt || product.name)}" loading="lazy">` : `<div class="product-object"></div>`}
     <span class="visual-label">QSTL / ${htmlEscape(product.sku)}</span>
   </div>`;
 }
@@ -91,7 +121,7 @@ function productCard(product) {
       <span class="meta">${htmlEscape(product.category)} · ${htmlEscape(product.sku)}</span>
       <h3><a href="#/products/${encodeURIComponent(product.id)}">${htmlEscape(product.name)}</a></h3>
       <p>${htmlEscape(product.desc)}</p>
-      <div class="price-row"><span class="price">${money(product.discount || product.price)}${product.discount ? `<del>${money(product.price)}</del>` : ""}</span><a class="arrow-link" href="#/products/${encodeURIComponent(product.id)}" aria-label="View product">↗</a></div>
+      <div class="price-row"><span class="price">${money(product.discount ?? product.price)}${product.discount ? `<del>${money(product.price)}</del>` : ""}</span><a class="arrow-link" href="#/products/${encodeURIComponent(product.id)}" aria-label="View product">↗</a></div>
     </div>
   </article>`;
 }
@@ -104,14 +134,17 @@ function teamCard(person) {
 function updateHeaderAuth() {
   const slot = document.querySelector(".header-actions .icon-link");
   if (!slot) return;
+  const profileLink = document.getElementById("profile-link");
   let user = {};
   try { user = JSON.parse(localStorage.getItem("qstl_user") || "{}"); } catch { /* ignore */ }
   if (localStorage.getItem("qstl_access")) {
+    if (profileLink) profileLink.hidden = false;
     slot.textContent = "Sign out";
     slot.setAttribute("href", "#/login");
     slot.title = user.email || "";
     slot.onclick = async event => { event.preventDefault(); await signOut(); };
   } else {
+    if (profileLink) profileLink.hidden = true;
     slot.textContent = "Sign in";
     slot.setAttribute("href", "#/login");
     slot.title = "";
@@ -122,9 +155,9 @@ async function signOut() {
   const access = localStorage.getItem("qstl_access");
   const refresh = localStorage.getItem("qstl_refresh");
   try {
-    if (access && refresh) await fetch(`${API_BASE}/auth/logout/`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${access}` }, body: JSON.stringify({ refresh }) });
+    if (access && refresh) await fetch(`${API_BASE}/${localStorage.getItem("qstl_role") === "admin" ? "admin-auth" : "auth"}/logout/`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${access}` }, body: JSON.stringify({ refresh }) });
   } catch { /* tokens are cleared locally regardless */ }
-  ["qstl_access", "qstl_refresh", "qstl_user"].forEach(key => localStorage.removeItem(key));
+  ["qstl_access", "qstl_refresh", "qstl_user", "qstl_role"].forEach(key => localStorage.removeItem(key));
   updateHeaderAuth();
   toast("You have been signed out.");
   location.hash = "#/";
@@ -146,8 +179,8 @@ function homePage() {
   const sectionHtml = {
     hero: `<section class="hero"><div class="hero-copy"><span class="eyebrow">Advanced research systems · India</span><h1>${titleFor("hero", "Science, engineered forward.")}</h1><p>${descFor("hero", "Purpose-built CVD systems and engineering for research that moves the world forward.")}</p><div class="hero-buttons"><a class="button button-dark" href="#/products">Explore our systems <span>↗</span></a><a class="text-link" href="#/about">Discover QSTL</a></div><div class="hero-note"><span class="dot"></span><span><b>Built for your lab.</b> Designed around your research.</span></div></div><div class="hero-art" aria-label="Illustration of a QSTL CVD system"><div class="machine"><div class="machine-top"></div><div class="machine-display"></div><div class="machine-chamber"></div><div class="machine-controls"></div></div><div class="floating-chip"><b>Designed with intent</b>Precision engineering · Research ready</div></div></section><div class="trust-row"><span>ENGINEERED FOR AMBITIOUS RESEARCH</span><b>Materials science</b><b>Semiconductors</b><b>Nanotechnology</b><b>Advanced coatings</b></div>`,
     intro: `<section class="section"><div class="intro-grid"><div><span class="eyebrow">Who we are</span><h2>${titleFor("intro", "Research deserves better tools.")}</h2></div><div><p>${descFor("intro", "Quanta Scientific TechnoLab brings scientific thinking and hands-on engineering together to build instruments that make advanced research more accessible. We partner with laboratories to turn ambitious ideas into practical, dependable systems.")}</p><a class="text-link" href="#/about">Get to know QSTL ↗</a><div class="stat-grid"><div class="stat"><strong>01</strong><span>Curiosity comes first</span></div><div class="stat"><strong>360°</strong><span>Engineering perspective</span></div><div class="stat"><strong>∞</strong><span>Room to explore</span></div></div></div></div></section>`,
-    products: `<section class="section section-tight"><div class="section-heading-row"><div class="section-heading"><span class="eyebrow">Featured systems</span><h2>${titleFor("products", "Purpose-built for discovery.")}</h2><p>${descFor("products", "Meet the QSTL CVD platforms, designed to support the way research really happens.")}</p></div><a class="text-link" href="#/products">View all products ↗</a></div><div class="product-grid">${products.slice(0, 3).map(productCard).join("")}</div></section>`,
-    tiers: `<section class="section tiers"><div class="section-heading"><span class="eyebrow">Find your platform</span><h2>${titleFor("tiers", "A platform for every stage of research.")}</h2><p>${descFor("tiers", "From the first experiment to advanced process development, choose a platform that fits your next question.")}</p></div><div class="tier-grid"><article class="tier"><span class="tier-number">01 / START</span><h3>QSTL Lite</h3><p>Compact essentials for focused lab-scale experimentation.</p><a href="#/products/qstl-cvd-lite">Explore Lite ↗</a></article><article class="tier"><span class="tier-number">02 / GROW</span><h3>QSTL Standard</h3><p>Flexible control and room to expand your research workflow.</p><a href="#/products/qstl-cvd-standard">Explore Standard ↗</a></article><article class="tier"><span class="tier-number">03 / ADVANCE</span><h3>QSTL Pro</h3><p>Configurable performance for demanding research programs.</p><a href="#/products/qstl-cvd-pro">Explore Pro ↗</a></article></div></section>`,
+    products: `<section class="section section-tight"><div class="section-heading-row"><div class="section-heading"><span class="eyebrow">Featured systems</span><h2>${titleFor("products", "Purpose-built for discovery.")}</h2><p>${descFor("products", "Meet the QSTL CVD platforms, designed to support the way research really happens.")}</p></div><a class="text-link" href="#/products">View all products ↗</a></div><div class="product-grid">${[...products].sort((a, b) => Number(b.featured) - Number(a.featured)).slice(0, 3).map(productCard).join("") || `<div class="empty-state">${htmlEscape(productsError || "No products are listed yet. Please check back soon.")}</div>`}</div></section>`,
+    tiers: `<section class="section tiers"><div class="section-heading"><span class="eyebrow">Find your platform</span><h2>${titleFor("tiers", "A platform for every stage of research.")}</h2><p>${descFor("tiers", "From the first experiment to advanced process development, choose a platform that fits your next question.")}</p></div><div class="tier-grid"><article class="tier"><span class="tier-number">01 / START</span><h3>QSTL Lite</h3><p>Compact essentials for focused lab-scale experimentation.</p><a href="#/products">Explore Lite ↗</a></article><article class="tier"><span class="tier-number">02 / GROW</span><h3>QSTL Standard</h3><p>Flexible control and room to expand your research workflow.</p><a href="#/products">Explore Standard ↗</a></article><article class="tier"><span class="tier-number">03 / ADVANCE</span><h3>QSTL Pro</h3><p>Configurable performance for demanding research programs.</p><a href="#/products">Explore Pro ↗</a></article></div></section>`,
     technology: `<section class="section"><div class="section-heading"><span class="eyebrow">Our approach</span><h2>${titleFor("technology", "Built around your process.")}</h2><p>${descFor("technology", "Every system starts with a better question: what does your research actually need?")}</p></div><div class="feature-grid"><article class="feature"><span class="feature-icon">⌁</span><h3>Process-first design</h3><p>Configurations shaped around real research workflows, not one-size-fits-all assumptions.</p></article><article class="feature"><span class="feature-icon">◉</span><h3>Clarity in control</h3><p>Thoughtful interfaces and instrumentation make essential process information easier to work with.</p></article><article class="feature"><span class="feature-icon">↗</span><h3>Built to evolve</h3><p>Practical system architecture that can grow alongside the questions your team asks.</p></article></div></section>`,
     why: `<section class="split-band"><div class="split-art"><div class="orbit-core">QSTL / LAB</div></div><div class="split-copy"><span class="eyebrow">Why QSTL</span><h2>${titleFor("why", "A partner in progress.")}</h2><p>${descFor("why", "We bring engineering, scientific context and responsive support together. The result is a more collaborative path from your research need to a working system.")}</p><a class="text-link" href="#/about">What makes us different ↗</a></div></section>`,
     capabilities: `<section class="section"><div class="section-heading"><span class="eyebrow">Engineering capabilities</span><h2>${titleFor("capabilities", "Engineering that understands the lab.")}</h2><p>${descFor("capabilities", "An integrated team helps bring mechanical design, process control and practical usability together.")}</p></div><div class="feature-grid"><article class="feature"><span class="feature-icon">⌗</span><h3>Mechanical systems</h3><p>Chambers, fixtures and equipment designed for dependable laboratory use.</p></article><article class="feature"><span class="feature-icon">⌘</span><h3>Controls & automation</h3><p>Instrumentation and control solutions shaped around process requirements.</p></article><article class="feature"><span class="feature-icon">⚗</span><h3>Application thinking</h3><p>Scientific context helps translate research goals into practical configurations.</p></article></div></section>`,
@@ -164,8 +197,8 @@ function pageHero(eyebrow, title, description) {
   return `<section class="page-hero"><span class="eyebrow">${eyebrow}</span><h1>${title}</h1><p>${description}</p></section>`;
 }
 function productsPage() {
-  return `${pageHero("QSTL catalogue", "Research systems, made tangible.", "Explore CVD platforms and carefully selected accessories. Product details shown here are frontend demonstration content.")}
-    <section class="section section-tight"><div class="catalog-toolbar"><input class="field" id="product-search" type="search" placeholder="Search products or SKU…" aria-label="Search products"><select class="select" id="category-filter" aria-label="Filter by category"><option value="all">All categories</option><option value="CVD Systems">CVD Systems</option><option value="Accessories">Accessories</option></select><select class="select" id="availability-filter" aria-label="Filter by availability"><option value="all">Any availability</option><option value="In stock">In stock</option><option value="Made to order">Made to order</option></select><select class="select" id="sort-products" aria-label="Sort products"><option value="featured">Featured</option><option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option><option value="name">Name</option></select></div>
+  return `${pageHero("QSTL catalogue", "Research systems, made tangible.", "Explore our CVD platforms and carefully selected accessories.")}
+    <section class="section section-tight"><div class="catalog-toolbar"><input class="field" id="product-search" type="search" placeholder="Search products or SKU…" aria-label="Search products"><select class="select" id="category-filter" aria-label="Filter by category"><option value="all">All categories</option>${[...new Set(products.map(product => product.category))].sort().map(name => `<option value="${htmlEscape(name)}">${htmlEscape(name)}</option>`).join("")}</select><select class="select" id="availability-filter" aria-label="Filter by availability"><option value="all">Any availability</option>${AVAILABILITY_LABELS.map(label => `<option value="${label}">${label}</option>`).join("")}</select><select class="select" id="sort-products" aria-label="Sort products"><option value="featured">Featured</option><option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option><option value="name">Name</option></select></div>
     <div class="catalog-layout"><aside class="filters"><h3>Browse</h3><label class="filter-option"><input type="checkbox" id="wishlist-only"> My wishlist (${getWishlist().length})</label><p style="font-size:11px">Need a configuration that isn't listed? <a class="text-link" href="#/contact">Talk to us</a></p></aside><div><div class="results-meta"><span id="results-count"></span><span>Prices in INR · taxes may apply</span></div><div class="product-grid" id="product-results"></div><div class="pagination" id="product-pagination"></div></div></div></section>`;
 }
 function attachCatalog() {
@@ -179,13 +212,13 @@ function attachCatalog() {
     const sort = document.getElementById("sort-products").value;
     const wishlistOnly = document.getElementById("wishlist-only").checked;
     let rows = products.filter(product => (!query || `${product.name} ${product.sku} ${product.desc}`.toLowerCase().includes(query)) && (category === "all" || product.category === category) && (availability === "all" || product.availability === availability) && (!wishlistOnly || getWishlist().includes(product.id)));
-    if (sort === "price-low") rows.sort((a,b) => (a.discount || a.price) - (b.discount || b.price));
-    if (sort === "price-high") rows.sort((a,b) => (b.discount || b.price) - (a.discount || a.price));
+    if (sort === "price-low") rows.sort((a,b) => (a.discount ?? a.price ?? Infinity) - (b.discount ?? b.price ?? Infinity));
+    if (sort === "price-high") rows.sort((a,b) => (b.discount ?? b.price ?? -1) - (a.discount ?? a.price ?? -1));
     if (sort === "name") rows.sort((a,b) => a.name.localeCompare(b.name));
     const totalPages = Math.max(1, Math.ceil(rows.length / 4));
     page = Math.min(page, totalPages);
     document.getElementById("results-count").textContent = `${rows.length} ${rows.length === 1 ? "product" : "products"} · page ${page} of ${totalPages}`;
-    document.getElementById("product-results").innerHTML = rows.slice((page - 1) * 4, page * 4).map(productCard).join("") || `<div class="empty-state">No products match those filters. Try changing your search.</div>`;
+    document.getElementById("product-results").innerHTML = rows.slice((page - 1) * 4, page * 4).map(productCard).join("") || `<div class="empty-state">${products.length ? "No products match those filters. Try changing your search." : "No products are listed yet. Please check back soon."}</div>`;
     document.getElementById("product-pagination").innerHTML = Array.from({length: totalPages}, (_,i) => `<button class="page-button ${page === i + 1 ? "active" : ""}" data-page="${i + 1}" type="button">${i + 1}</button>`).join("");
   };
   [search, document.getElementById("category-filter"), document.getElementById("availability-filter"), document.getElementById("sort-products"), document.getElementById("wishlist-only")].forEach(el => el.addEventListener("input", () => { page = 1; update(); }));
@@ -194,12 +227,13 @@ function attachCatalog() {
 }
 function productDetail(id) {
   const product = products.find(item => item.id === id);
-  if (!product) return `${pageHero("Catalogue", "Product not found", "This product is not available in the demonstration catalogue.")}<section class="section"><a class="button button-dark" href="#/products">Back to products</a></section>`;
-  const related = products.filter(item => item.id !== product.id && item.category === product.category).slice(0, 3);
-  const price = product.discount || product.price;
-  return `<div class="breadcrumbs"><a href="#/">Home</a> / <a href="#/products">Products</a> / ${htmlEscape(product.name)}</div><section class="section section-tight"><div class="product-detail"><div>${productVisual(product)}</div><div class="detail-copy"><span class="eyebrow">${htmlEscape(product.category)} · ${htmlEscape(product.sku)}</span><h1>${htmlEscape(product.name)}</h1><p>${htmlEscape(product.desc)}</p><div class="detail-price">${money(price)} ${product.discount ? `<del>${money(product.price)}</del>` : ""}</div><span class="stock-note">● ${htmlEscape(product.availability)} · ${htmlEscape(product.delivery)}</span><div class="detail-actions"><button class="button button-dark" type="button" data-rfq="${htmlEscape(product.name)}">Request a quote <span>↗</span></button><button class="button button-light" type="button" data-wish="${htmlEscape(product.id)}">${getWishlist().includes(product.id) ? "♥ Saved" : "♡ Save"}</button></div><div class="tab-row"><button class="tab-button active" data-tab="specs">Specifications</button><button class="tab-button" data-tab="delivery">Delivery & warranty</button><button class="tab-button" data-tab="reviews">Reviews</button></div><div class="detail-tab-content" id="detail-tab-content">${specTable(product.specs)}</div><p style="font-size:10px">Demo listing. Prices and technical details should be confirmed with QSTL before purchase.</p></div></div></section><section class="section section-tight"><div class="section-heading"><span class="eyebrow">Keep exploring</span><h2>Related products.</h2></div><div class="product-grid">${related.map(productCard).join("")}</div></section>`;
+  if (!product) return `${pageHero("Catalogue", "Product not found", "This product is not currently available.")}<section class="section"><a class="button button-dark" href="#/products">Back to products</a></section>`;
+  const linked = products.filter(item => product.related.includes(item.id));
+  const related = (linked.length ? linked : products.filter(item => item.id !== product.id && item.category === product.category)).slice(0, 3);
+  const price = product.discount ?? product.price;
+  return `<div class="breadcrumbs"><a href="#/">Home</a> / <a href="#/products">Products</a> / ${htmlEscape(product.name)}</div><section class="section section-tight"><div class="product-detail"><div>${productVisual(product)}</div><div class="detail-copy"><span class="eyebrow">${htmlEscape(product.category)} · ${htmlEscape(product.sku)}</span><h1>${htmlEscape(product.name)}</h1><p>${htmlEscape(product.longDesc)}</p><div class="detail-price">${money(price)} ${product.discount ? `<del>${money(product.price)}</del>` : ""}</div><span class="stock-note">● ${htmlEscape(product.availability)} · ${htmlEscape(product.delivery)}</span><div class="detail-actions"><button class="button button-dark" type="button" data-rfq="${htmlEscape(product.name)}">Request a quote <span>↗</span></button><button class="button button-light" type="button" data-wish="${htmlEscape(product.id)}">${getWishlist().includes(product.id) ? "♥ Saved" : "♡ Save"}</button></div><div class="tab-row"><button class="tab-button active" data-tab="specs">Specifications</button><button class="tab-button" data-tab="delivery">Delivery & warranty</button><button class="tab-button" data-tab="reviews">Reviews</button></div><div class="detail-tab-content" id="detail-tab-content">${specTable(product.specs)}</div><p style="font-size:10px">Prices and technical details should be confirmed with QSTL before purchase.</p></div></div></section>${related.length ? `<section class="section section-tight"><div class="section-heading"><span class="eyebrow">Keep exploring</span><h2>Related products.</h2></div><div class="product-grid">${related.map(productCard).join("")}</div></section>` : ""}`;
 }
-function specTable(specs) { return `<table class="detail-table">${Object.entries(specs).map(([key,value]) => `<tr><th>${htmlEscape(key)}</th><td>${htmlEscape(value)}</td></tr>`).join("")}</table>`; }
+function specTable(specs) { if (!Object.keys(specs).length) return "<p>Specifications will be shared on request.</p>"; return `<table class="detail-table">${Object.entries(specs).map(([key,value]) => `<tr><th>${htmlEscape(key)}</th><td>${htmlEscape(value)}</td></tr>`).join("")}</table>`; }
 function attachProductDetail(product) {
   const content = document.getElementById("detail-tab-content");
   if (!content) return;
@@ -263,14 +297,15 @@ function policyPage(key) {
 }
 function authPage(type) {
   const config = {
-    login: ["Welcome back.", "Sign in to your QSTL account.", "Sign in", `<div class="form-field"><label for="email">Email address</label><input class="field" id="email" name="email" type="email" autocomplete="email" required></div><div class="form-field"><label for="password">Password</label><input class="field" id="password" name="password" type="password" autocomplete="current-password" required></div>`, "auth/login/", `<p class="auth-foot"><a href="#/forgot-password">Forgot your password?</a></p><p class="auth-foot">New to QSTL? <a href="#/register">Create an account</a></p>`],
+    login: ["Welcome back.", "Sign in to your QSTL account.", "Sign in", `<div class="form-field"><label for="email">Email address</label><input class="field" id="email" name="email" type="email" autocomplete="email" required></div><div class="form-field"><label for="password">Password</label><input class="field" id="password" name="password" type="password" autocomplete="current-password" required></div>`, "auth/login/", `<p class="auth-foot"><a href="#/forgot-password">Forgot your password?</a></p><p class="auth-foot">New to QSTL? <a href="#/register">Create an account</a></p><p class="auth-foot">Staff or administrator? <a href="#/staff-login">Staff sign in</a></p>`],
+    "staff-login": ["Staff & administrator access.", "Sign in with your superuser credentials.", "Staff sign in", `<div class="form-field"><label for="email">Email address</label><input class="field" id="email" name="email" type="email" autocomplete="email" required></div><div class="form-field"><label for="password">Password</label><input class="field" id="password" name="password" type="password" autocomplete="current-password" required></div>`, "admin-auth/login/", `<p class="auth-foot"><a href="#/login">Customer sign in</a></p>`],
     register: ["Make room for discovery.", "Create your customer account to connect with QSTL.", "Create account", `<div class="form-grid"><div class="form-field"><label for="first_name">First name *</label><input class="field" id="first_name" name="first_name" autocomplete="given-name" required></div><div class="form-field"><label for="last_name">Last name</label><input class="field" id="last_name" name="last_name" autocomplete="family-name"></div></div><div class="form-field"><label for="email">Email address *</label><input class="field" id="email" name="email" type="email" autocomplete="email" required></div><div class="form-field"><label for="password">Password *</label><input class="field" id="password" name="password" type="password" autocomplete="new-password" minlength="10" required><small>Use at least 10 characters and follow the password guidance.</small></div><div class="form-field"><label for="phone">Phone</label><input class="field" id="phone" name="phone" type="tel"></div><div class="form-field"><label for="account_type">Account type</label><select class="select" id="account_type" name="account_type"><option value="individual">Individual</option><option value="institution">Institution / University</option><option value="company">Company</option></select></div><div class="form-field"><label for="organisation">Organisation</label><input class="field" id="organisation" name="organisation"></div><div class="form-field"><label for="department">Department</label><input class="field" id="department" name="department"></div><div class="form-field"><label for="gstin">GSTIN</label><input class="field" id="gstin" name="gstin" maxlength="15" autocapitalize="characters"></div>`, "auth/register/", `<p class="auth-foot">Already registered? <a href="#/login">Sign in</a></p>`],
     "forgot-password": ["A fresh start, securely.", "Enter your email and we will send a password reset link if an account exists.", "Send reset link", `<div class="form-field"><label for="email">Email address</label><input class="field" id="email" name="email" type="email" autocomplete="email" required></div>`, "auth/forgot-password/", `<p class="auth-foot"><a href="#/login">Back to sign in</a></p>`],
     "reset-password": ["Choose a new password.", "Set a new password for your QSTL account.", "Update password", `<div class="form-field"><label for="password">New password</label><input class="field" id="password" name="password" type="password" autocomplete="new-password" minlength="10" required></div>`, "auth/reset-password/", `<p class="auth-foot"><a href="#/login">Back to sign in</a></p>`]
   }[type];
-  return `<div class="auth-wrap"><section class="auth-side"><span class="eyebrow">QSTL / CUSTOMER ACCOUNT</span><h1>${config[0]}</h1><p>${config[1]}</p></section><section class="auth-panel"><form class="form-card" id="auth-form"><h2>${config[2]}</h2>${config[3]}<button class="button button-dark" type="submit">${config[2]} <span>↗</span></button><p class="form-message" id="auth-message" aria-live="polite"></p>${config[5]}</form></section></div>`;
+  return `<div class="auth-wrap"><section class="auth-side"><span class="eyebrow">QSTL / ${type === "staff-login" ? "STAFF ACCESS" : "CUSTOMER ACCOUNT"}</span><h1>${config[0]}</h1><p>${config[1]}</p></section><section class="auth-panel"><form class="form-card" id="auth-form"><h2>${config[2]}</h2>${config[3]}<button class="button button-dark" type="submit">${config[2]} <span>↗</span></button><p class="form-message" id="auth-message" aria-live="polite"></p>${config[5]}</form></section></div>`;
 }
-const authEndpoints = { login: "auth/login/", register: "auth/register/", "forgot-password": "auth/forgot-password/", "reset-password": "auth/reset-password/" };
+const authEndpoints = { "staff-login": "admin-auth/login/", login: "auth/login/", register: "auth/register/", "forgot-password": "auth/forgot-password/", "reset-password": "auth/reset-password/" };
 function formatApiError(data) {
   if (data?.error?.fields) return Object.values(data.error.fields).flat().join(" ");
   return data?.error?.message || data?.detail || "The request could not be completed. Please try again.";
@@ -288,9 +323,10 @@ async function submitAuth(event, type) {
     const response = await fetch(`${API_BASE}/${endpoint}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
     const body = response.status === 204 ? {} : await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(formatApiError(body));
-    message.textContent = body.detail || (type === "register" ? "Account created. Check your email to verify your address." : type === "login" ? "Signed in successfully." : type === "reset-password" ? "Password updated. Please sign in." : "If that email is registered, a reset link has been sent.");
+    message.textContent = body.detail || (type === "staff-login" ? "Signed in as staff." : type === "register" ? "Account created. Check your email to verify your address." : type === "login" ? "Signed in successfully." : type === "reset-password" ? "Password updated. Please sign in." : "If that email is registered, a reset link has been sent.");
     message.classList.add("success");
-    if (type === "login") {
+    if (type === "login" || type === "staff-login") {
+      localStorage.setItem("qstl_role", type === "staff-login" ? "admin" : "customer");
       localStorage.setItem("qstl_access", body.access);
       localStorage.setItem("qstl_refresh", body.refresh);
       localStorage.setItem("qstl_user", JSON.stringify(body.user || {}));
@@ -322,6 +358,53 @@ async function attachVerifyEmail() {
   } catch (error) {
     message.textContent = error.message.includes("Failed to fetch") ? `Cannot reach ${API_BASE}.` : error.message;
     message.classList.add("error");
+  }
+}
+async function authedFetch(path) {
+  const role = localStorage.getItem("qstl_role") === "admin" ? "admin-auth" : "auth";
+  const call = () => fetch(`${API_BASE}/${path}`, { headers: { Authorization: `Bearer ${localStorage.getItem("qstl_access")}` } });
+  let response = await call();
+  if (response.status === 401 && localStorage.getItem("qstl_refresh")) {
+    const refreshed = await fetch(`${API_BASE}/${role}/refresh/`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ refresh: localStorage.getItem("qstl_refresh") }) });
+    if (refreshed.ok) {
+      const tokens = await refreshed.json();
+      localStorage.setItem("qstl_access", tokens.access);
+      localStorage.setItem("qstl_refresh", tokens.refresh);
+      response = await call();
+    }
+  }
+  return response;
+}
+function profilePage() {
+  return `${pageHero("My account", "Your profile.", "Your QSTL account details and access level.")}<section class="section section-tight"><div class="profile-card" id="profile-card"><p class="form-message" id="profile-message">Loading your profile…</p></div></section>`;
+}
+function badge(label, tone) { return `<span class="role-badge ${tone}">${htmlEscape(label)}</span>`; }
+async function attachProfile() {
+  const card = document.getElementById("profile-card");
+  if (!localStorage.getItem("qstl_access")) { location.hash = "#/login"; return; }
+  const isAdmin = localStorage.getItem("qstl_role") === "admin";
+  try {
+    const response = await authedFetch(isAdmin ? "admin-auth/session/" : "me/");
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      if (response.status === 401) { ["qstl_access", "qstl_refresh", "qstl_user", "qstl_role"].forEach(key => localStorage.removeItem(key)); updateHeaderAuth(); location.hash = isAdmin ? "#/staff-login" : "#/login"; return; }
+      throw new Error(formatApiError(body));
+    }
+    const profile = body.profile || {};
+    const name = isAdmin ? "Administrator" : [body.first_name, body.last_name].filter(Boolean).join(" ") || body.email;
+    const badges = [badge("QSTL member", "badge-all")];
+    if (isAdmin) {
+      if (body.is_staff) badges.push(badge("Staff", "badge-staff"));
+      if (body.is_superuser) badges.push(badge("Superuser", "badge-super"));
+    } else {
+      badges.push(badge("Customer", "badge-customer"));
+    }
+    const rows = isAdmin
+      ? [["Email", body.email], ["Staff access", body.is_staff ? "Yes" : "No"], ["Superuser", body.is_superuser ? "Yes" : "No"]]
+      : [["Email", body.email], ["Email verified", body.is_email_verified ? "Yes" : "Not yet"], ["Phone", profile.phone], ["Account type", profile.account_type], ["Organisation", profile.organisation], ["Department", profile.department], ["GSTIN", profile.gstin], ["Member since", body.date_joined ? new Date(body.date_joined).toLocaleDateString("en-IN", { year: "numeric", month: "long", day: "numeric" }) : ""]];
+    card.innerHTML = `<div class="profile-head"><div class="profile-avatar">${htmlEscape((name || "?").charAt(0).toUpperCase())}</div><div><h2>${htmlEscape(name)}</h2><div class="badge-row">${badges.join("")}</div></div></div><dl class="profile-list">${rows.filter(row => row[1]).map(([label, value]) => `<div><dt>${htmlEscape(label)}</dt><dd>${htmlEscape(value)}</dd></div>`).join("")}</dl>`;
+  } catch (error) {
+    card.innerHTML = `<p class="form-message error">${htmlEscape(error.message.includes("Failed to fetch") ? `Cannot reach ${API_BASE}.` : error.message)}</p>`;
   }
 }
 function adminPage() {
@@ -357,13 +440,20 @@ function attachContact() {
     location.href = `mailto:hello@qstl.in?subject=${subject}&body=${body}`;
   });
 }
-function render() {
+let renderId = 0;
+async function render() {
+  const thisRender = ++renderId;
   const raw = location.hash.replace(/^#\/?/, "");
   const [route, ...rest] = raw.split("?");
   const parts = route.split("/").filter(Boolean).map(decodeURIComponent);
   const [page, slug] = parts;
+  if (!page || page === "products") {
+    await loadProducts();
+    if (thisRender !== renderId) return;
+  }
   let content = "";
   if (!page) content = homePage();
+  else if (page === "products" && productsError && !productsLoaded) content = `${pageHero("QSTL catalogue", "Catalogue unavailable", htmlEscape(productsError))}<section class="section"><a class="button button-dark" href="#/products" onclick="event.preventDefault(); render();">Try again</a></section>`;
   else if (page === "products" && slug) content = productDetail(slug);
   else if (page === "products") content = productsPage();
   else if (page === "services" && slug) content = serviceDetail(slug);
@@ -373,16 +463,18 @@ function render() {
   else if (page === "team") content = teamPage();
   else if (page === "contact") content = contactPage();
   else if (policyContent[page]) content = policyPage(page);
-  else if (["login", "register", "forgot-password", "reset-password"].includes(page)) content = authPage(page);
+  else if (["login", "staff-login", "register", "forgot-password", "reset-password"].includes(page)) content = authPage(page);
   else if (page === "verify-email") content = verifyEmailPage();
+  else if (page === "profile") content = profilePage();
   else if (page === "admin") content = adminPage();
   else content = `${pageHero("QSTL", "Page not found", "The page you are looking for may have moved.")}<section class="section"><a class="button button-dark" href="#/">Back home</a></section>`;
   document.getElementById("main-content").innerHTML = content;
   headerFooter();
   if (page === "products" && !slug) attachCatalog();
   if (page === "products" && slug) attachProductDetail(products.find(product => product.id === slug));
-  if (["login", "register", "forgot-password", "reset-password"].includes(page)) attachAuth(page);
+  if (["login", "staff-login", "register", "forgot-password", "reset-password"].includes(page)) attachAuth(page);
   if (page === "verify-email") attachVerifyEmail();
+  if (page === "profile") attachProfile();
   if (page === "contact") attachContact();
   if (page === "admin") attachAdmin();
   document.querySelector(".main-nav").classList.remove("open");

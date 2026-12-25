@@ -1,4 +1,5 @@
 from django.conf import settings
+from django.conf.urls.static import static
 from django.contrib import admin
 from django.db import connection
 from django.http import JsonResponse
@@ -26,6 +27,7 @@ def health(request):
 api_v1 = [
     path("health/", health),
     path("", include("accounts.urls")),
+    path("", include("catalog.urls")),
 ]
 
 docs_perm = [AllowAny] if settings.DEBUG else [IsAdminUser]
@@ -36,3 +38,6 @@ urlpatterns = [
     path("api/schema/", SpectacularAPIView.as_view(permission_classes=docs_perm), name="schema"),
     path("api/docs/", SpectacularSwaggerView.as_view(url_name="schema", permission_classes=docs_perm)),
 ]
+
+if settings.DEBUG:
+    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
