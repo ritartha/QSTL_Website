@@ -101,7 +101,36 @@ function serviceCard(item, index) {
 function teamCard(person) {
   return `<a class="team-card" href="#/team/${encodeURIComponent(person.id)}"><div class="team-photo"><span>${htmlEscape(person.initials)}</span></div><div class="team-copy"><h3>${htmlEscape(person.name)}</h3><p>${htmlEscape(person.role)}</p></div></a>`;
 }
+function updateHeaderAuth() {
+  const slot = document.querySelector(".header-actions .icon-link");
+  if (!slot) return;
+  let user = {};
+  try { user = JSON.parse(localStorage.getItem("qstl_user") || "{}"); } catch { /* ignore */ }
+  if (localStorage.getItem("qstl_access")) {
+    slot.textContent = "Sign out";
+    slot.setAttribute("href", "#/login");
+    slot.title = user.email || "";
+    slot.onclick = async event => { event.preventDefault(); await signOut(); };
+  } else {
+    slot.textContent = "Sign in";
+    slot.setAttribute("href", "#/login");
+    slot.title = "";
+    slot.onclick = null;
+  }
+}
+async function signOut() {
+  const access = localStorage.getItem("qstl_access");
+  const refresh = localStorage.getItem("qstl_refresh");
+  try {
+    if (access && refresh) await fetch(`${API_BASE}/auth/logout/`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${access}` }, body: JSON.stringify({ refresh }) });
+  } catch { /* tokens are cleared locally regardless */ }
+  ["qstl_access", "qstl_refresh", "qstl_user"].forEach(key => localStorage.removeItem(key));
+  updateHeaderAuth();
+  toast("You have been signed out.");
+  location.hash = "#/";
+}
 function headerFooter() {
+  updateHeaderAuth();
   document.getElementById("site-footer").innerHTML = `<footer class="site-footer">
     <div class="footer-top">
       <div class="footer-brand"><a class="brand" href="#/"><span class="brand-mark">Q</span><span class="brand-name">QSTL<small>QUANTA SCIENTIFIC TECHNOLAB</small></span></a><p>Thoughtful instruments and engineering for the next generation of scientific discovery.</p></div>
@@ -235,17 +264,19 @@ function policyPage(key) {
 function authPage(type) {
   const config = {
     login: ["Welcome back.", "Sign in to your QSTL account.", "Sign in", `<div class="form-field"><label for="email">Email address</label><input class="field" id="email" name="email" type="email" autocomplete="email" required></div><div class="form-field"><label for="password">Password</label><input class="field" id="password" name="password" type="password" autocomplete="current-password" required></div>`, "auth/login/", `<p class="auth-foot"><a href="#/forgot-password">Forgot your password?</a></p><p class="auth-foot">New to QSTL? <a href="#/register">Create an account</a></p>`],
-    register: ["Make room for discovery.", "Create your customer account to connect with QSTL.", "Create account", `<div class="form-grid"><div class="form-field"><label for="first_name">First name *</label><input class="field" id="first_name" name="first_name" autocomplete="given-name" required></div><div class="form-field"><label for="last_name">Last name</label><input class="field" id="last_name" name="last_name" autocomplete="family-name"></div></div><div class="form-field"><label for="email">Email address *</label><input class="field" id="email" name="email" type="email" autocomplete="email" required></div><div class="form-field"><label for="password">Password *</label><input class="field" id="password" name="password" type="password" autocomplete="new-password" minlength="10" required><small>Use at least 10 characters and follow the password guidance.</small></div><div class="form-field"><label for="phone">Phone</label><input class="field" id="phone" name="phone" type="tel"></div><div class="form-field"><label for="account_type">Account type</label><select class="select" id="account_type" name="account_type"><option value="individual">Individual</option><option value="institution">Institution / University</option><option value="company">Company</option></select></div><div class="form-field"><label for="organisation">Organisation</label><input class="field" id="organisation" name="organisation"></div><div class="form-field"><label for="department">Department</label><input class="field" id="department" name="department"></div>`, "auth/register/", `<p class="auth-foot">Already registered? <a href="#/login">Sign in</a></p>`],
+    register: ["Make room for discovery.", "Create your customer account to connect with QSTL.", "Create account", `<div class="form-grid"><div class="form-field"><label for="first_name">First name *</label><input class="field" id="first_name" name="first_name" autocomplete="given-name" required></div><div class="form-field"><label for="last_name">Last name</label><input class="field" id="last_name" name="last_name" autocomplete="family-name"></div></div><div class="form-field"><label for="email">Email address *</label><input class="field" id="email" name="email" type="email" autocomplete="email" required></div><div class="form-field"><label for="password">Password *</label><input class="field" id="password" name="password" type="password" autocomplete="new-password" minlength="10" required><small>Use at least 10 characters and follow the password guidance.</small></div><div class="form-field"><label for="phone">Phone</label><input class="field" id="phone" name="phone" type="tel"></div><div class="form-field"><label for="account_type">Account type</label><select class="select" id="account_type" name="account_type"><option value="individual">Individual</option><option value="institution">Institution / University</option><option value="company">Company</option></select></div><div class="form-field"><label for="organisation">Organisation</label><input class="field" id="organisation" name="organisation"></div><div class="form-field"><label for="department">Department</label><input class="field" id="department" name="department"></div><div class="form-field"><label for="gstin">GSTIN</label><input class="field" id="gstin" name="gstin" maxlength="15" autocapitalize="characters"></div>`, "auth/register/", `<p class="auth-foot">Already registered? <a href="#/login">Sign in</a></p>`],
     "forgot-password": ["A fresh start, securely.", "Enter your email and we will send a password reset link if an account exists.", "Send reset link", `<div class="form-field"><label for="email">Email address</label><input class="field" id="email" name="email" type="email" autocomplete="email" required></div>`, "auth/forgot-password/", `<p class="auth-foot"><a href="#/login">Back to sign in</a></p>`],
     "reset-password": ["Choose a new password.", "Set a new password for your QSTL account.", "Update password", `<div class="form-field"><label for="password">New password</label><input class="field" id="password" name="password" type="password" autocomplete="new-password" minlength="10" required></div>`, "auth/reset-password/", `<p class="auth-foot"><a href="#/login">Back to sign in</a></p>`]
   }[type];
   return `<div class="auth-wrap"><section class="auth-side"><span class="eyebrow">QSTL / CUSTOMER ACCOUNT</span><h1>${config[0]}</h1><p>${config[1]}</p></section><section class="auth-panel"><form class="form-card" id="auth-form"><h2>${config[2]}</h2>${config[3]}<button class="button button-dark" type="submit">${config[2]} <span>↗</span></button><p class="form-message" id="auth-message" aria-live="polite"></p>${config[5]}</form></section></div>`;
 }
+const authEndpoints = { login: "auth/login/", register: "auth/register/", "forgot-password": "auth/forgot-password/", "reset-password": "auth/reset-password/" };
 function formatApiError(data) {
   if (data?.error?.fields) return Object.values(data.error.fields).flat().join(" ");
   return data?.error?.message || data?.detail || "The request could not be completed. Please try again.";
 }
 async function submitAuth(event, type) {
+  const endpoint = authEndpoints[type];
   event.preventDefault();
   const form = event.currentTarget;
   const message = document.getElementById("auth-message");
@@ -254,7 +285,7 @@ async function submitAuth(event, type) {
   message.textContent = "Sending…";
   message.className = "form-message";
   try {
-    const response = await fetch(`${API_BASE}/${type}/`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
+    const response = await fetch(`${API_BASE}/${endpoint}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
     const body = response.status === 204 ? {} : await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(formatApiError(body));
     message.textContent = body.detail || (type === "register" ? "Account created. Check your email to verify your address." : type === "login" ? "Signed in successfully." : type === "reset-password" ? "Password updated. Please sign in." : "If that email is registered, a reset link has been sent.");
@@ -263,6 +294,7 @@ async function submitAuth(event, type) {
       localStorage.setItem("qstl_access", body.access);
       localStorage.setItem("qstl_refresh", body.refresh);
       localStorage.setItem("qstl_user", JSON.stringify(body.user || {}));
+      updateHeaderAuth();
       setTimeout(() => { location.hash = "#/"; }, 800);
     }
   } catch (error) {
@@ -273,6 +305,24 @@ async function submitAuth(event, type) {
 function attachAuth(type) {
   const form = document.getElementById("auth-form");
   if (form) form.addEventListener("submit", event => submitAuth(event, type));
+}
+function verifyEmailPage() {
+  return `<div class="auth-wrap"><section class="auth-side"><span class="eyebrow">QSTL / CUSTOMER ACCOUNT</span><h1>Verifying your email.</h1><p>One moment while we confirm your address.</p></section><section class="auth-panel"><div class="form-card"><h2>Email verification</h2><p class="form-message" id="verify-message" aria-live="polite">Verifying…</p><p class="auth-foot"><a href="#/login">Go to sign in</a></p></div></section></div>`;
+}
+async function attachVerifyEmail() {
+  const message = document.getElementById("verify-message");
+  const token = new URLSearchParams(location.hash.split("?")[1] || "").get("token");
+  if (!token) { message.textContent = "This verification link is missing its token."; message.classList.add("error"); return; }
+  try {
+    const response = await fetch(`${API_BASE}/auth/verify-email/`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }) });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(formatApiError(body));
+    message.textContent = body.detail || "Email verified.";
+    message.classList.add("success");
+  } catch (error) {
+    message.textContent = error.message.includes("Failed to fetch") ? `Cannot reach ${API_BASE}.` : error.message;
+    message.classList.add("error");
+  }
 }
 function adminPage() {
   const sections = getSections().sort((a, b) => a.order - b.order);
@@ -324,6 +374,7 @@ function render() {
   else if (page === "contact") content = contactPage();
   else if (policyContent[page]) content = policyPage(page);
   else if (["login", "register", "forgot-password", "reset-password"].includes(page)) content = authPage(page);
+  else if (page === "verify-email") content = verifyEmailPage();
   else if (page === "admin") content = adminPage();
   else content = `${pageHero("QSTL", "Page not found", "The page you are looking for may have moved.")}<section class="section"><a class="button button-dark" href="#/">Back home</a></section>`;
   document.getElementById("main-content").innerHTML = content;
@@ -331,6 +382,7 @@ function render() {
   if (page === "products" && !slug) attachCatalog();
   if (page === "products" && slug) attachProductDetail(products.find(product => product.id === slug));
   if (["login", "register", "forgot-password", "reset-password"].includes(page)) attachAuth(page);
+  if (page === "verify-email") attachVerifyEmail();
   if (page === "contact") attachContact();
   if (page === "admin") attachAdmin();
   document.querySelector(".main-nav").classList.remove("open");

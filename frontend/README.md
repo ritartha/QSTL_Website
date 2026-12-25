@@ -23,3 +23,6 @@ Home, products and product detail, services and service detail, about, team and 
 - The contact form opens an email draft because no enquiry endpoint is currently exposed.
 - The homepage content manager at `#/admin` is a local preview. It saves section visibility, title, description and ordering only in the current browser and does not publish to the server.
 - Product prices, product specifications, reviews and shipping/policy wording are illustrative. Confirm actual commercial and legal content before publishing.
+
+## Email links
+The backend emails `verify-email.html?token=…` and `reset-password.html?token=…` (built from `FRONTEND_URL`). Those small redirect pages forward to the hash routes `#/verify-email` and `#/reset-password` in `index.html`.
