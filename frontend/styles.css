@@ -365,3 +365,23 @@ p { color: var(--muted); line-height: 1.75; }
   .account-stats { display: grid; grid-template-columns: 1fr 1fr; }
   .account-stats div { padding: 0; border: 0; }
 }
+
+/* Superuser settings */
+.settings-link { display: grid; place-items: center; width: 36px; height: 36px; color: var(--ink); }
+.settings-link[hidden] { display: none; }
+.settings-link svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; }
+.settings h1 { font-size: clamp(28px, 4vw, 40px); margin: 12px 0 24px; }
+.settings-groups { columns: 300px; column-gap: 40px; }
+.settings-groups > div { break-inside: avoid; margin-bottom: 28px; }
+.settings-row { display: flex; justify-content: space-between; padding: 11px 0; border-bottom: 1px solid var(--line); }
+.settings-bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 16px 0; }
+.settings-bar form { flex: 1 1 220px; }
+.settings-table { overflow-x: auto; background: var(--white); border: 1px solid var(--line); }
+.settings-table table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.settings-table th, .settings-table td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); max-width: 280px; }
+.settings-table td a { font-weight: 700; text-decoration: underline; }
+.settings-form { display: grid; gap: 16px; max-width: 720px; margin-bottom: 32px; }
+.settings-form fieldset { display: grid; gap: 12px; margin: 0 0 12px; border: 1px solid var(--line); min-width: 0; }
+.settings-form input[type="checkbox"] { justify-self: start; }
+.settings-form small { color: var(--muted); }
+@media (max-width: 480px) { .header-actions .settings-link:not([hidden]) ~ .button { display: none; } }

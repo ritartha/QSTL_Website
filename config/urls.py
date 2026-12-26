@@ -29,6 +29,8 @@ api_v1 = [
     path("", include("accounts.urls")),
     path("", include("catalog.urls")),
     path("", include("team.urls")),
+    path("", include("services.urls")),
+    path("", include("core.console")),
 ]
 
 docs_perm = [AllowAny] if settings.DEBUG else [IsAdminUser]

@@ -1,4 +1,4 @@
-const API_BASE = (localStorage.getItem("qstl_api_base") || "http://127.0.0.1:8000/api/v1").replace(/\/+$/, "");
+const API_BASE = (localStorage.getItem("qstl_api_base") || "https://qstl.up.railway.app/api/v1").replace(/\/+$/, "");
 const STORE_KEYS = { wishlist: "qstl_wishlist", sections: "qstl_home_sections", reviews: "qstl_reviews" };
 
 let products = [];
@@ -40,14 +40,19 @@ async function loadProducts(force = false) {
   }
 }
 
-const services = [
-  { id: "system-design", title: "Custom system design", icon: "⌘", summary: "Purpose-built equipment around your process, sample geometry and lab constraints.", detail: "From process requirements to instrument architecture, our engineering team works with your researchers to scope the right configuration. We can support thermal, gas-delivery, chamber and control-system design." },
-  { id: "automation", title: "Process automation", icon: "⟳", summary: "Reliable control and instrumentation for repeatable research workflows.", detail: "We help connect sensors, process controllers and data capture into practical lab automation. Each engagement is scoped around your equipment, safety requirements and experimental workflow." },
-  { id: "installation", title: "Installation & commissioning", icon: "⌖", summary: "On-site setup, commissioning and operator handover for your new system.", detail: "Our commissioning process includes installation coordination, system checks, operator orientation and handover documentation to help your team get started confidently." },
-  { id: "application-support", title: "Application support", icon: "◉", summary: "Technical guidance to help translate materials questions into experiments.", detail: "Discuss process setup, experimental planning, system configuration and practical troubleshooting with our scientific and engineering team." },
-  { id: "maintenance", title: "Maintenance & upgrades", icon: "⚙", summary: "Keep equipment dependable with planned service and upgrade options.", detail: "We provide service planning, component replacement and upgrade scoping to extend system usefulness as your research needs evolve." },
-  { id: "training", title: "User training", icon: "▣", summary: "Practical training for safe operation and confident day-to-day use.", detail: "Training sessions can be tailored to the system configuration and experience level of your operators, with emphasis on safe operation and routine workflows." }
-];
+let services = [];
+let servicesLoaded = false;
+async function loadServices() {
+  if (servicesLoaded) return;
+  try {
+    const response = await fetch(`${API_BASE}/services/`);
+    if (!response.ok) return;
+    services = (await response.json()).map(item => ({ id: item.slug, title: item.title, icon: item.icon, summary: item.summary, detail: item.content }));
+    servicesLoaded = true;
+  } catch (error) {
+    console.warn("Could not load services.", error);
+  }
+}
 
 let team = [];
 let teamLoaded = false;
@@ -145,7 +150,7 @@ function productCard(product) {
   </article>`;
 }
 function serviceCard(item, index) {
-  return `<a class="service-card" href="#/services/${encodeURIComponent(item.id)}"><span class="service-number">0${index + 1} / QSTL SERVICE</span><span class="service-icon">${item.icon}</span><h3>${htmlEscape(item.title)}</h3><p>${htmlEscape(item.summary)}</p><span class="text-link">Explore service →</span></a>`;
+  return `<a class="service-card" href="#/services/${encodeURIComponent(item.id)}"><span class="service-number">0${index + 1} / QSTL SERVICE</span><span class="service-icon">${htmlEscape(item.icon)}</span><h3>${htmlEscape(item.title)}</h3><p>${htmlEscape(item.summary)}</p><span class="text-link">Explore service →</span></a>`;
 }
 function teamCard(person) {
   return `<a class="team-card" href="#/team/${encodeURIComponent(person.id)}">${teamPhoto(person)}<div class="team-copy"><h3>${htmlEscape(person.name)}</h3><p>${htmlEscape(person.role)}</p></div></a>`;
@@ -156,6 +161,8 @@ function updateHeaderAuth() {
   const profileLink = document.getElementById("profile-link");
   let user = {};
   try { user = JSON.parse(localStorage.getItem("qstl_user") || "{}"); } catch { /* ignore */ }
+  const settingsLink = document.getElementById("settings-link");
+  if (settingsLink) settingsLink.hidden = !(localStorage.getItem("qstl_access") && localStorage.getItem("qstl_role") === "admin" && user.is_superuser);
   if (localStorage.getItem("qstl_access")) {
     if (profileLink) profileLink.hidden = false;
     slot.textContent = "Sign out";
@@ -283,7 +290,7 @@ function servicesPage() {
 function serviceDetail(id) {
   const item = services.find(service => service.id === id);
   if (!item) return `${pageHero("QSTL services", "Service not found", "Explore all QSTL services.")}<section class="section"><a class="button button-dark" href="#/services">All services</a></section>`;
-  return `<div class="breadcrumbs"><a href="#/">Home</a> / <a href="#/services">Services</a> / ${htmlEscape(item.title)}</div><section class="section section-tight service-detail"><div><span class="eyebrow">QSTL service</span><h1>${htmlEscape(item.title)}</h1><p>${htmlEscape(item.detail)}</p><h2 style="font-size:26px;margin-top:35px">A collaborative process</h2><p>Each engagement begins with a conversation about your objectives, timeline and environment. We will work with you to define a practical scope and next steps before moving ahead.</p><a class="button button-dark" href="#/contact">Enquire about this service ↗</a></div><aside class="service-detail-aside"><span class="service-icon">${item.icon}</span><h3>Let's talk through your requirements.</h3><p>Tell us about your lab, project or equipment requirements and our team will be in touch.</p><a class="text-link" href="#/contact">Contact QSTL ↗</a></aside></section>`;
+  return `<div class="breadcrumbs"><a href="#/">Home</a> / <a href="#/services">Services</a> / ${htmlEscape(item.title)}</div><section class="section section-tight service-detail"><div><span class="eyebrow">QSTL service</span><h1>${htmlEscape(item.title)}</h1><p>${htmlEscape(item.detail)}</p><h2 style="font-size:26px;margin-top:35px">A collaborative process</h2><p>Each engagement begins with a conversation about your objectives, timeline and environment. We will work with you to define a practical scope and next steps before moving ahead.</p><a class="button button-dark" href="#/contact">Enquire about this service ↗</a></div><aside class="service-detail-aside"><span class="service-icon">${htmlEscape(item.icon)}</span><h3>Let's talk through your requirements.</h3><p>Tell us about your lab, project or equipment requirements and our team will be in touch.</p><a class="text-link" href="#/contact">Contact QSTL ↗</a></aside></section>`;
 }
 function aboutPage() {
   return `${pageHero("About QSTL", "Science is full of possibility. We build tools to explore it.", "Quanta Scientific TechnoLab brings scientific thinking and practical engineering together for research teams shaping what comes next.")}
@@ -381,7 +388,7 @@ async function attachVerifyEmail() {
 }
 async function authedFetch(path, options = {}) {
   const role = localStorage.getItem("qstl_role") === "admin" ? "admin-auth" : "auth";
-  const call = () => fetch(`${API_BASE}/${path}`, { ...options, headers: { "Content-Type": "application/json", Authorization: `Bearer ${localStorage.getItem("qstl_access")}` } });
+  const call = () => fetch(`${API_BASE}/${path}`, { ...options, headers: { ...(options.body instanceof FormData ? {} : { "Content-Type": "application/json" }), Authorization: `Bearer ${localStorage.getItem("qstl_access")}` } });
   let response = await call();
   if (response.status === 401 && localStorage.getItem("qstl_refresh")) {
     const refreshed = await fetch(`${API_BASE}/${role}/refresh/`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ refresh: localStorage.getItem("qstl_refresh") }) });
@@ -526,6 +533,10 @@ async function render() {
     await loadProducts();
     if (thisRender !== renderId) return;
   }
+  if (!page || page === "services" || page === "contact") {
+    await loadServices();
+    if (thisRender !== renderId) return;
+  }
   let content = "";
   if (!page) content = homePage();
   else if (page === "products" && productsError && !productsLoaded) content = `${pageHero("QSTL catalogue", "Catalogue unavailable", htmlEscape(productsError))}<section class="section"><a class="button button-dark" href="#/products" onclick="event.preventDefault(); render();">Try again</a></section>`;
@@ -542,6 +553,7 @@ async function render() {
   else if (page === "verify-email") content = verifyEmailPage();
   else if (page === "profile") content = profilePage();
   else if (page === "admin") content = adminPage();
+  else if (page === "settings") content = settingsPage();
   else content = `${pageHero("QSTL", "Page not found", "The page you are looking for may have moved.")}<section class="section"><a class="button button-dark" href="#/">Back home</a></section>`;
   document.getElementById("main-content").innerHTML = content;
   headerFooter();
@@ -552,6 +564,7 @@ async function render() {
   if (page === "profile") attachProfile();
   if (page === "contact") attachContact();
   if (page === "admin") attachAdmin();
+  if (page === "settings") attachSettings(parts.slice(1));
   document.querySelector(".main-nav").classList.remove("open");
   document.querySelector(".menu-toggle").setAttribute("aria-expanded", "false");
   window.scrollTo(0, 0);

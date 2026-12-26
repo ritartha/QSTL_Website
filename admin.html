@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QSTL admin</title><link rel="stylesheet" href="./styles.css">
+<style>
+.adm{max-width:900px;margin:auto;padding:24px 16px}.adm nav{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}
+.adm button{font:inherit;padding:6px 14px;border:1px solid var(--line);border-radius:6px;background:var(--white);color:var(--ink);cursor:pointer}
+.adm nav button[aria-current]{background:var(--green-dark);color:var(--white)}
+.adm li{display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}.adm li span{flex:1}
+.adm form{display:grid;gap:12px;margin-top:24px}.adm label{display:grid;gap:4px}
+.adm input:not([type=checkbox]),.adm select,.adm textarea{font:inherit;padding:8px;border:1px solid var(--line);border-radius:6px}
+</style></head>
+<body><main class="adm"><p><a href="./index.html">Back to website</a> | <a id="django" target="_blank" rel="noopener">Django admin (everything else)</a></p>
+<h1>Site settings</h1><p id="msg" role="status">Checking access…</p>
+<div id="app" hidden><nav id="tabs"></nav><button id="add">Add new</button><ul id="list"></ul><form id="form" hidden></form></div>
+</main><script src="./admin.js"></script></body></html>

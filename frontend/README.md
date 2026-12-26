@@ -26,3 +26,6 @@ Home, products and product detail, services and service detail, about, team and 
 
 ## Email links
 The backend emails `verify-email.html?token=…` and `reset-password.html?token=…` (built from `FRONTEND_URL`). Those small redirect pages forward to the hash routes `#/verify-email` and `#/reset-password` in `index.html`.
+
+## Settings (superusers)
+Sign in at `#/staff-login` and use the gear icon in the header. The page (`#/settings`) is generated from the Django admin registrations through `/api/v1/manage/`. Administrators themselves are still managed from the command line.
