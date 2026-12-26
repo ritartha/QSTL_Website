@@ -20,10 +20,12 @@ from accounts.services import (
     ROLE_ADMIN,
     ROLE_CUSTOMER,
     blacklist_refresh,
+    consume_email_otp,
     consume_email_token,
     issue_tokens,
     revoke_all_tokens,
     rotate_tokens,
+    send_otp_email,
     send_password_reset_email,
     send_verification_email,
 )
@@ -126,6 +128,39 @@ class VerifyEmailView(ThrottledAPIView):
         user.email_verified_at = timezone.now()
         user.save(update_fields=["email_verified_at"])
         return Response({"detail": "Email verified."})
+
+
+def _unverified_customer(email):
+    return User.objects.filter(
+        email__iexact=email, email_verified_at__isnull=True, is_active=True, is_staff=False, is_superuser=False
+    ).first()
+
+
+class VerifyOTPView(ThrottledAPIView):
+    throttle_scope = "otp_verify"
+
+    def post(self, request):
+        ser = s.VerifyOTPSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        user = _unverified_customer(ser.validated_data["email"])
+        # One message for a wrong code, an expired code and an unknown email.
+        if user is None or not consume_email_otp(user, ser.validated_data["code"]):
+            raise ValidationError({"code": ["Invalid or expired code."]})
+        user.email_verified_at = timezone.now()
+        user.save(update_fields=["email_verified_at"])
+        return Response({"detail": "Email verified. You can sign in now."})
+
+
+class ResendOTPView(ThrottledAPIView):
+    throttle_scope = "otp_send"
+
+    def post(self, request):
+        ser = s.ResendOTPSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        user = _unverified_customer(ser.validated_data["email"])
+        if user:
+            send_otp_email(user)
+        return Response({"detail": "If that account needs verification, a code has been sent."})
 
 
 class ResendVerificationView(APIView):
@@ -236,6 +271,8 @@ for _view, _req, _auth in [
     (RefreshView, s.RefreshSerializer, []),
     (AdminRefreshView, s.RefreshSerializer, []),
     (VerifyEmailView, s.TokenSerializer, []),
+    (VerifyOTPView, s.VerifyOTPSerializer, []),
+    (ResendOTPView, s.ResendOTPSerializer, []),
     (ForgotPasswordView, s.ForgotPasswordSerializer, []),
     (ResetPasswordView, s.ResetPasswordSerializer, []),
     (LogoutView, s.RefreshSerializer, None),

@@ -1,10 +1,12 @@
 import re
+from datetime import timedelta
 
 from django.core import mail
 from django.core.cache import cache
+from django.utils import timezone
 from rest_framework.test import APITestCase
 
-from accounts.models import Address, User
+from accounts.models import Address, EmailOTP, User
 
 PW = "Sturdy-Passw0rd-42"
 
@@ -189,6 +191,60 @@ class EmailFlowTests(AuthBase):
         self.assertEqual(ok.status_code, 200)
         self.client.credentials()
         self.assertEqual(self.login(password="Brand-New-Pass-99").status_code, 200)
+
+
+class EmailOTPTests(AuthBase):
+    def _code(self):
+        return re.search(r"code is (\d{6})", mail.outbox[-1].body).group(1)
+
+    def verify(self, code, email="ravi@example.com"):
+        return self.client.post("/api/v1/auth/verify-otp/", {"email": email, "code": code}, format="json")
+
+    def resend(self):
+        return self.client.post("/api/v1/auth/resend-otp/", {"email": "ravi@example.com"}, format="json")
+
+    def wrong(self, code):
+        return f"{(int(code) + 1) % 1_000_000:06d}"
+
+    def test_code_from_registration_verifies_once(self):
+        self.register()
+        code = self._code()
+        self.assertEqual(self.verify(code).status_code, 200)
+        self.assertTrue(User.objects.get(email="ravi@example.com").is_email_verified)
+        self.assertEqual(self.verify(code).status_code, 400)
+
+    def test_code_locks_after_five_wrong_guesses(self):
+        self.register()
+        code = self._code()
+        for _ in range(5):
+            self.assertEqual(self.verify(self.wrong(code)).status_code, 400)
+        self.assertEqual(self.verify(code).status_code, 400)
+
+    def test_expired_code_rejected(self):
+        self.register()
+        EmailOTP.objects.update(expires_at=timezone.now() - timedelta(seconds=1))
+        self.assertEqual(self.verify(self._code()).status_code, 400)
+
+    def test_resend_cooldown_then_new_code(self):
+        self.register()
+        self.assertEqual(self.resend().status_code, 200)
+        self.assertEqual(len(mail.outbox), 1)
+        EmailOTP.objects.update(sent_at=timezone.now() - timedelta(minutes=2))
+        self.resend()
+        self.assertEqual(len(mail.outbox), 2)
+        self.assertEqual(self.verify(self._code()).status_code, 200)
+
+    def test_daily_limit(self):
+        self.register()
+        EmailOTP.objects.update(sends=10, sent_at=timezone.now() - timedelta(minutes=2))
+        self.resend()
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_unknown_email_looks_like_wrong_code(self):
+        self.register()
+        a = self.verify(self.wrong(self._code()))
+        b = self.verify("123456", email="ghost@example.com")
+        self.assertEqual(a.json(), b.json())
 
 
 class PermissionTests(AuthBase):

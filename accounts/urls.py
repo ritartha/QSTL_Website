@@ -12,6 +12,8 @@ urlpatterns = [
     path("auth/refresh/", v.RefreshView.as_view()),
     path("auth/logout/", v.LogoutView.as_view()),
     path("auth/verify-email/", v.VerifyEmailView.as_view()),
+    path("auth/verify-otp/", v.VerifyOTPView.as_view()),
+    path("auth/resend-otp/", v.ResendOTPView.as_view()),
     path("auth/resend-verification/", v.ResendVerificationView.as_view()),
     path("auth/forgot-password/", v.ForgotPasswordView.as_view()),
     path("auth/reset-password/", v.ResetPasswordView.as_view()),

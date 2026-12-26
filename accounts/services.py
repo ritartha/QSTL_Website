@@ -4,13 +4,16 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.core.mail import send_mail
+from django.db import transaction
+from django.db.models import F
 from django.utils import timezone
+from django.utils.crypto import constant_time_compare, salted_hmac
 from rest_framework.exceptions import AuthenticationFailed
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from accounts.models import EmailToken, User
+from accounts.models import EmailOTP, EmailToken, User
 
 ROLE_CUSTOMER = "customer"
 ROLE_ADMIN = "admin"
@@ -92,12 +95,66 @@ def consume_email_token(raw, purpose):
     return tok.user
 
 
+# ---------- Email codes ----------
+def _otp_hash(user, code):
+    return salted_hmac("accounts.email_otp", f"{user.pk}:{code}", algorithm="sha256").hexdigest()
+
+
+def issue_email_otp(user):
+    """Return a new 6-digit code, or None during the resend cooldown or past the daily limit."""
+    now = timezone.now()
+    with transaction.atomic():
+        EmailOTP.objects.get_or_create(user=user)
+        otp = EmailOTP.objects.select_for_update().get(user=user)
+        if otp.sent_at and now - otp.sent_at < timedelta(seconds=settings.EMAIL_OTP_COOLDOWN):
+            return None
+        if otp.window_started_at is None or now - otp.window_started_at >= timedelta(days=1):
+            otp.window_started_at, otp.sends = now, 0
+        if otp.sends >= settings.EMAIL_OTP_DAILY_LIMIT:
+            return None
+        code = f"{secrets.randbelow(1_000_000):06d}"
+        otp.code_hash = _otp_hash(user, code)
+        otp.expires_at = now + timedelta(seconds=settings.EMAIL_OTP_TTL)
+        otp.sent_at = now
+        otp.attempts = 0
+        otp.sends += 1
+        otp.save()
+    return code
+
+
+def consume_email_otp(user, code):
+    """True once for the right, unexpired code. Each code allows a limited number of guesses."""
+    now = timezone.now()
+    live = EmailOTP.objects.filter(user=user, expires_at__gt=now)
+    # Count the guess first, in one UPDATE, so parallel requests cannot pass the limit.
+    if not live.filter(attempts__lt=settings.EMAIL_OTP_MAX_ATTEMPTS).update(attempts=F("attempts") + 1):
+        return False
+    otp = live.first()
+    if otp is None or not constant_time_compare(otp.code_hash, _otp_hash(user, code)):
+        return False
+    return bool(live.filter(code_hash=otp.code_hash).update(expires_at=now))
+
+
+def send_otp_email(user):
+    code = issue_email_otp(user)
+    if code is None:
+        return
+    send_mail(
+        "Your QSTL verification code",
+        f"Your verification code is {code}.\n\nIt expires in 10 minutes.",
+        settings.DEFAULT_FROM_EMAIL,
+        [user.email],
+    )
+
+
 def send_verification_email(user):
     raw = create_email_token(user, EmailToken.Purpose.VERIFY)
     link = f"{settings.FRONTEND_URL}/verify-email.html?token={raw}"
+    code = issue_email_otp(user)
+    code_text = f"Your verification code is {code} (expires in 10 minutes).\n\nOr use this link: " if code else "Verify your email: "
     send_mail(
         "Verify your QSTL account",
-        f"Welcome to Quanta Scientific TechnoLab.\n\nVerify your email: {link}\n\nThis link expires in 24 hours.",
+        f"Welcome to Quanta Scientific TechnoLab.\n\n{code_text}{link}\n\nThe link expires in 24 hours.",
         settings.DEFAULT_FROM_EMAIL,
         [user.email],
     )

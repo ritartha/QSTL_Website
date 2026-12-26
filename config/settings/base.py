@@ -132,6 +132,8 @@ REST_FRAMEWORK = {
         "login": "5/min",
         "register": "3/hour",
         "password_reset": "5/hour",
+        "otp_verify": "20/hour",
+        "otp_send": "10/hour",
         "public_form": "10/hour",
     },
     "DEFAULT_RENDERER_CLASSES": ("rest_framework.renderers.JSONRenderer",),
@@ -186,6 +188,10 @@ DEFAULT_SHIPPING_FLAT = env("DEFAULT_SHIPPING_FLAT", default="250.00")
 # Email verification / reset token lifetimes (seconds)
 EMAIL_VERIFY_TTL = 60 * 60 * 24
 PASSWORD_RESET_TTL = 60 * 60
+EMAIL_OTP_TTL = 60 * 10
+EMAIL_OTP_COOLDOWN = 60
+EMAIL_OTP_MAX_ATTEMPTS = 5
+EMAIL_OTP_DAILY_LIMIT = 10
 
 LOGGING = {
     "version": 1,

@@ -135,3 +135,16 @@ class EmailToken(TimeStampedModel):
 
     class Meta:
         indexes = [models.Index(fields=["user", "purpose"])]
+
+
+class EmailOTP(TimeStampedModel):
+    """The current email verification code of a user. Only a keyed hash of the code is stored."""
+
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="email_otp")
+    code_hash = models.CharField(max_length=64, blank=True)
+    expires_at = models.DateTimeField(null=True, blank=True)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    sent_at = models.DateTimeField(null=True, blank=True)
+    # Caps how many codes one account can be sent per day, whatever IP asks.
+    window_started_at = models.DateTimeField(null=True, blank=True)
+    sends = models.PositiveSmallIntegerField(default=0)
