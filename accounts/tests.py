@@ -1,5 +1,6 @@
 import re
 from datetime import timedelta
+from unittest import mock
 
 from django.core import mail
 from django.core.cache import cache
@@ -245,6 +246,17 @@ class EmailOTPTests(AuthBase):
         a = self.verify(self.wrong(self._code()))
         b = self.verify("123456", email="ghost@example.com")
         self.assertEqual(a.json(), b.json())
+
+
+class EmailFailureTests(AuthBase):
+    def test_failed_send_reports_error_and_keeps_quota(self):
+        with mock.patch("accounts.services.send_mail", side_effect=OSError("smtp down")):
+            self.assertEqual(self.register().status_code, 201)
+            r = self.client.post("/api/v1/auth/resend-otp/", {"email": "ravi@example.com"}, format="json")
+        self.assertEqual(r.status_code, 503)
+        self.assertEqual(EmailOTP.objects.get().sends, 0)
+        self.client.post("/api/v1/auth/resend-otp/", {"email": "ravi@example.com"}, format="json")
+        self.assertEqual(len(mail.outbox), 1)
 
 
 class PermissionTests(AuthBase):

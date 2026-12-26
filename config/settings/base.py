@@ -171,6 +171,7 @@ EMAIL_PORT = env.int("EMAIL_PORT", default=587)
 EMAIL_HOST_USER = env("EMAIL_HOST_USER", default="")
 EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", default="")
 EMAIL_USE_TLS = True
+EMAIL_TIMEOUT = 20  # fail before gunicorn kills the worker
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="QSTL <no-reply@qstl.example>")
 
 # ---- Payments (secrets only from environment)

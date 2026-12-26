@@ -1,4 +1,5 @@
 import hashlib
+import logging
 import secrets
 from datetime import timedelta
 
@@ -8,12 +9,14 @@ from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
 from django.utils.crypto import constant_time_compare, salted_hmac
-from rest_framework.exceptions import AuthenticationFailed
+from rest_framework.exceptions import APIException, AuthenticationFailed
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from accounts.models import EmailOTP, EmailToken, User
+
+logger = logging.getLogger(__name__)
 
 ROLE_CUSTOMER = "customer"
 ROLE_ADMIN = "admin"
@@ -135,16 +138,31 @@ def consume_email_otp(user, code):
     return bool(live.filter(code_hash=otp.code_hash).update(expires_at=now))
 
 
+class EmailNotSent(APIException):
+    status_code = 503
+    default_detail = "We could not send the email. Please try again shortly."
+
+
+def _release_otp_slot(user):
+    """A code that never left the server must not count towards the cooldown or daily limit."""
+    EmailOTP.objects.filter(user=user, sends__gt=0).update(sent_at=None, sends=F("sends") - 1)
+
+
 def send_otp_email(user):
     code = issue_email_otp(user)
     if code is None:
         return
-    send_mail(
-        "Your QSTL verification code",
-        f"Your verification code is {code}.\n\nIt expires in 10 minutes.",
-        settings.DEFAULT_FROM_EMAIL,
-        [user.email],
-    )
+    try:
+        send_mail(
+            "Your QSTL verification code",
+            f"Your verification code is {code}.\n\nIt expires in 10 minutes.",
+            settings.DEFAULT_FROM_EMAIL,
+            [user.email],
+        )
+    except Exception:
+        logger.exception("Verification code email failed")
+        _release_otp_slot(user)
+        raise EmailNotSent()
 
 
 def send_verification_email(user):
@@ -152,12 +170,18 @@ def send_verification_email(user):
     link = f"{settings.FRONTEND_URL}/verify-email.html?token={raw}"
     code = issue_email_otp(user)
     code_text = f"Your verification code is {code} (expires in 10 minutes).\n\nOr use this link: " if code else "Verify your email: "
-    send_mail(
-        "Verify your QSTL account",
-        f"Welcome to Quanta Scientific TechnoLab.\n\n{code_text}{link}\n\nThe link expires in 24 hours.",
-        settings.DEFAULT_FROM_EMAIL,
-        [user.email],
-    )
+    try:
+        send_mail(
+            "Verify your QSTL account",
+            f"Welcome to Quanta Scientific TechnoLab.\n\n{code_text}{link}\n\nThe link expires in 24 hours.",
+            settings.DEFAULT_FROM_EMAIL,
+            [user.email],
+        )
+    except Exception:
+        # The account already exists, so registration still succeeds; the profile page can resend.
+        logger.exception("Verification email failed")
+        if code:
+            _release_otp_slot(user)
 
 
 def send_password_reset_email(user):
